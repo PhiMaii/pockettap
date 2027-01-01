@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<title>PocketTap Einstellungen</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-state="off">
+
+<header>
+  <h1>PocketTap</h1>
+  <svg class="pocket" viewBox="0 0 400 330" aria-hidden="true">
+    <path class="lining" d="M44 78 L356 52 L362 96 L50 122 Z"/>
+    <path class="cloth" d="M40 96 L366 69 L352 300 Q350 320 330 321 L76 326 Q56 326 54 306 Z"/>
+    <path class="stitch" d="M52 110 L354 85 L341 296 Q339 309 326 310 L80 314 Q67 314 66 301 Z"/>
+    <g class="tap">
+      <circle class="shade" cx="210" cy="212" r="76"/>
+      <circle class="rim" cx="203" cy="203" r="76"/>
+      <circle class="face" cx="203" cy="203" r="62"/>
+      <path class="shine" d="M155 178 A54 54 0 0 1 203 149"/>
+      <circle class="led" cx="203" cy="164" r="7"/>
+    </g>
+    <path class="zip" d="M36 92 L368 64"/>
+    <path class="puller" d="M330 62 l16 -1 l5 44 q-9 9 -18 2 z"/>
+  </svg>
+  <p id="status" role="status">Nicht verbunden</p>
+  <dl id="facts" hidden>
+    <div><dt>Batterie</dt><dd id="battery"></dd></div>
+    <div><dt>Firmware</dt><dd id="version"></dd></div>
+  </dl>
+  <button id="connect" class="main">Mit Knopf verbinden</button>
+  <button id="finish" class="main" hidden>Fertig, Knopf neu starten</button>
+</header>
+
+<main>
+  <p id="message" role="alert" hidden></p>
+
+  <section id="intro">
+    <h2>So verbindest du dich</h2>
+    <ol>
+      <li><b>Drücke den Knopf 5× schnell hintereinander.</b> Die LED blinkt dann alle 3 Sekunden zweimal. Solange steuert er keine Musik.</li>
+      <li><b>Klicke auf „Mit Knopf verbinden“</b> und wähle „PocketTap Wartung“ aus.</li>
+    </ol>
+    <p>Ein Druck auf den Knopf beendet die Verbindung wieder. Passiert 5 Minuten nichts, startet er von selbst neu.</p>
+  </section>
+
+  <section id="old" hidden>
+    <h2>Gesten</h2>
+    <p>Diese Firmware kennt noch keine Einstellungen. Spiele unten Version 0.2.0 oder neuer ein.</p>
+  </section>
+
+  <form id="prefs" hidden>
+    <h2>Gesten</h2>
+    <div class="rows" id="gestures"></div>
+    <p class="note">Fest vergeben: 5× startet diesen Wartungsmodus, 7× löscht die Kopplung mit dem Handy.</p>
+
+    <h2>Verhalten</h2>
+    <div class="rows">
+      <div class="row tempo">
+        <label for="gap">Klick-Tempo</label>
+        <output id="gap-text" for="gap"></output>
+        <input id="gap" type="range" step="50">
+        <p class="note">So lange wartet der Knopf auf den nächsten Klick. Klappen Doppelklicks nicht, stell es länger. Play / Pause reagiert dann etwas später.</p>
+      </div>
+      <div class="row">
+        <label for="led">LED blinkt, wenn ein Druck ankam</label>
+        <input id="led" type="checkbox" role="switch">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="save" type="submit" class="main">Im Knopf speichern</button>
+      <button id="defaults" type="button">Werkseinstellungen</button>
+      <span id="saved" role="status"></span>
+    </div>
+  </form>
+
+  <section id="update" hidden>
+    <h2>Firmware-Update</h2>
+    <div id="pick">
+      <input id="file" type="file" accept=".bin">
+      <label for="file" id="drop">Update-Datei auswählen oder hierher ziehen</label>
+      <p id="file-info"></p>
+      <button id="start" type="button" class="main" hidden>Update einspielen</button>
+    </div>
+    <div id="running" hidden>
+      <progress id="bar" max="100" value="0" aria-label="Fortschritt"></progress>
+      <p><b id="percent"></b> <span id="left"></span></p>
+      <p class="note">Lass den Knopf in der Nähe und diesen Tab offen. Bricht es ab, läuft die bisherige Firmware einfach weiter.</p>
+    </div>
+  </section>
+
+  <section id="done" hidden>
+    <h2>Hochgeladen. Jetzt bestätigen</h2>
+    <ol>
+      <li><b>Warte etwa 15 Sekunden,</b> bis das Handy wieder verbunden ist.</li>
+      <li><b>Spiele Musik ab und drücke eine Geste, die etwas bewirkt,</b> ab Werk also 1×.</li>
+    </ol>
+    <p>Erst dann bleibt die neue Firmware. Ohne diesen Druck kommt beim nächsten Neustart die alte zurück, also auch nach 5× oder einem Batteriewechsel.</p>
+  </section>
+</main>
+</body>
+</html>

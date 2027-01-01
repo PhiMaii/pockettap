@@ -1,0 +1,7 @@
+CONFIG_ARM_MPU=y
+CONFIG_GPIO=y
+
+# Keine serielle Schnittstelle, keine Konsole: spart Strom und Flash.
+CONFIG_SERIAL=n
+CONFIG_CONSOLE=n
+CONFIG_UART_CONSOLE=n

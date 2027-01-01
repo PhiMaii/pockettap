@@ -1,0 +1,87 @@
+/dts-v1/;
+#include <nordic/nrf52832_qfaa.dtsi>
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include "partitions.dtsi"
+
+/ {
+	model = "Holyiot 21011";
+	compatible = "holyiot,21011";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &slot0_partition;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		/* Pin aus fremdem Projekt uebernommen, am Geraet noch nicht bestaetigt. */
+		led0: led_0 {
+			gpios = <&gpio0 30 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+
+		/* Externer Pulldown auf der Platine, daher kein interner Pull. */
+		button0: button_0 {
+			gpios = <&gpio0 31 GPIO_ACTIVE_HIGH>;
+			zephyr,code = <INPUT_KEY_0>;
+		};
+	};
+
+	zephyr,user {
+		io-channels = <&adc 0>;
+	};
+
+	aliases {
+		led0 = &led0;
+		sw0 = &button0;
+		watchdog0 = &wdt0;
+	};
+};
+
+/*
+ * UICR bewusst unangetastet: weder "gpio-as-nreset" noch "nfct-pins-as-gpios" setzen,
+ * sonst beschreibt Nordics Startup-Code beim ersten Start die UICR.
+ */
+
+&reg {
+	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
+};
+
+&gpiote {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+	/* P0.31 ueber GPIO-SENSE statt GPIOTE-Kanal: Ruhestrom nahe null. */
+	sense-edge-mask = <0x80000000>;
+
+	sensor_power: sensor-power-hog {
+		gpio-hog;
+		/* P0.08 versorgt den Beschleunigungssensor. Der bleibt in v1 aus. */
+		gpios = <8 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+};
+
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1_6";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 10)>;
+		zephyr,input-positive = <NRF_SAADC_VDD>;
+		zephyr,resolution = <12>;
+	};
+};

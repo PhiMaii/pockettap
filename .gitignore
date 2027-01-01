@@ -1,0 +1,16 @@
+# Original-Firmware des Knopfs: nie veröffentlichen
+/backup/
+
+# Private Signaturschlüssel: nie veröffentlichen
+/keys/
+*.pem
+*.key
+
+# Build-Ausgaben
+build/
+build-*/
+twister-out*/
+__pycache__/
+
+# Python-Umgebungen
+.venv/

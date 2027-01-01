@@ -1,0 +1,9 @@
+identifier: holyiot_21011
+name: Holyiot 21011
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 64
+flash: 512
+vendor: holyiot

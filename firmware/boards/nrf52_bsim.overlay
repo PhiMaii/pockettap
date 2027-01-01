@@ -1,0 +1,35 @@
+/* Simulation des Knopfs: gleiche Pins und gleiche Flash-Aufteilung wie das echte Board. */
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/delete-node/ &storage_partition;
+#include "holyiot/holyiot_21011/partitions.dtsi"
+
+/ {
+	chosen {
+		zephyr,code-partition = &slot0_partition;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 {
+			gpios = <&gpio0 30 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+		button0: button_0 {
+			gpios = <&gpio0 31 GPIO_ACTIVE_HIGH>;
+			zephyr,code = <INPUT_KEY_0>;
+		};
+	};
+
+	aliases {
+		led0 = &led0;
+		sw0 = &button0;
+	};
+};
+
+&gpio0 {
+	sense-edge-mask = <0x80000000>;
+};

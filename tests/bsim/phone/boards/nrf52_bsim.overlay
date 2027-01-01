@@ -1,0 +1,3 @@
+/* Im Flash des Handys liegt ab slot1_partition das Image, das es hochladen soll. */
+/delete-node/ &storage_partition;
+#include "../../../../firmware/boards/holyiot/holyiot_21011/partitions.dtsi"

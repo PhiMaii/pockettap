@@ -1,0 +1,33 @@
+/* Flash-Aufteilung, gemeinsam genutzt vom echten Board und von der Simulation. */
+&flash0 {
+	partitions {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "mcuboot";
+			reg = <0x00000000 0xc000>;
+		};
+
+		slot0_partition: partition@c000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0x0000c000 0x36000>;
+		};
+
+		slot1_partition: partition@42000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x00042000 0x36000>;
+		};
+
+		/* 0x7e000-0x7ffff bleibt frei. */
+		storage_partition: partition@78000 {
+			compatible = "zephyr,mapped-partition";
+			label = "storage";
+			reg = <0x00078000 0x6000>;
+		};
+	};
+};
