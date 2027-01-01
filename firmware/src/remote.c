@@ -44,6 +44,8 @@ static struct {
 	bool in_flight;
 } pending;
 
+static bool off; /* mit 4x ausgeschaltet: kein Funk, bis 4x ihn wieder einschaltet */
+static bool asleep; /* Auto-Sleep: kein Funk bis zum naechsten Druck */
 static bool key_down; /* dem Handy gemeldet, aber noch nicht wieder losgelassen */
 static atomic_t handed_over_id;
 static int64_t adv_fast_until;
@@ -67,12 +69,14 @@ static void release(struct k_work *work);
 static void advertise(struct k_work *work);
 static void security_timeout(struct k_work *work);
 static void pairing_expired(struct k_work *work);
+static void fall_asleep(struct k_work *work);
 
 static K_WORK_DELAYABLE_DEFINE(send_work, send_pending);
 static K_WORK_DELAYABLE_DEFINE(release_work, release);
 static K_WORK_DELAYABLE_DEFINE(adv_work, advertise);
 static K_WORK_DELAYABLE_DEFINE(security_work, security_timeout);
 static K_WORK_DELAYABLE_DEFINE(pairing_work, pairing_expired);
+static K_WORK_DELAYABLE_DEFINE(sleep_work, fall_asleep);
 
 /* --- Kopplung --- */
 
@@ -171,7 +175,7 @@ static void advertise(struct k_work *work)
 	uint32_t interval = fast_left > 0 ? ADV_FAST_INTERVAL : ADV_SLOW_INTERVAL;
 	int err;
 
-	if (current_conn) {
+	if (current_conn || off || asleep) {
 		return;
 	}
 
@@ -195,6 +199,68 @@ static void advertise_fast(void)
 	if (!already_fast) {
 		(void)k_work_reschedule(&adv_work, K_NO_WAIT);
 	}
+}
+
+/* --- Aus, ein und Auto-Sleep --- */
+
+/*
+ * Der Chip laeuft weiter, nur der Funk schweigt: das braucht kaum mehr als ganz aus, und der Taster
+ * erkennt weiterhin ganze Klickfolgen. Nach Neustart oder Batteriewechsel ist der Knopf wieder ein.
+ */
+static void radio_off(void)
+{
+	pending.action = ACTION_NONE;
+	(void)k_work_cancel_delayable(&adv_work);
+	(void)bt_le_adv_stop();
+	adv_running = false;
+	if (current_conn) {
+		(void)bt_conn_disconnect(current_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+	}
+}
+
+static void radio_on(void)
+{
+	adv_fast_until = 0; /* sonst haelt advertise_fast() die Werbung fuer schon laufend */
+	advertise_fast();
+}
+
+/* Ein Druck hat etwas bewirkt: falls noetig aufwachen, und die Frist beginnt von vorn. */
+static void stay_awake(void)
+{
+	if (asleep) {
+		asleep = false;
+		radio_on();
+	}
+	if (prefs.sleep_hours > 0) {
+		(void)k_work_reschedule(&sleep_work, K_HOURS(prefs.sleep_hours));
+	}
+}
+
+static void fall_asleep(struct k_work *work)
+{
+	if (atomic_get(&pairing_waits)) {
+		(void)k_work_schedule(&sleep_work, K_MINUTES(1));
+		return;
+	}
+	asleep = true; /* zuerst: recycled() und connected() richten sich danach */
+	radio_off();
+}
+
+static void switch_off(void)
+{
+	off = true; /* zuerst, wie in fall_asleep() */
+	(void)k_work_cancel_delayable(&sleep_work);
+	radio_off();
+	led_glow();
+}
+
+static void switch_on(void)
+{
+	off = false;
+	asleep = false;
+	radio_on();
+	stay_awake();
+	led_blink(4);
 }
 
 /* --- Tastendruecke senden --- */
@@ -286,7 +352,23 @@ static void on_gesture(enum gesture gesture)
 		return;
 	}
 
+	if (off) {
+		if (gesture == GESTURE_CLICK_4) {
+			switch_on();
+		} else if (gesture != GESTURE_LONG && prefs.led) {
+			led_glow(); /* zeigt: ich bin aus */
+		}
+		return;
+	}
+
+	/* Wer einen schlafenden Knopf fuer ausgeschaltet haelt, soll ihn mit 4x auch einschalten. */
+	if (asleep && gesture == GESTURE_CLICK_4) {
+		switch_on();
+		return;
+	}
+
 	if (gesture == GESTURE_CLICK_7) {
+		stay_awake();
 		pending.action = ACTION_NONE;
 		forget_phone();
 		led_blink(7);
@@ -295,11 +377,17 @@ static void on_gesture(enum gesture gesture)
 	}
 
 	if (atomic_get(&pairing_waits)) {
-		/* Ein langer Druck passiert in der Tasche leicht von selbst und zaehlt nicht. */
-		if (gesture != GESTURE_LONG) {
+		/* Ein langer Druck passiert in der Tasche leicht von selbst, 4x heisst ausschalten. */
+		if (gesture != GESTURE_LONG && gesture != GESTURE_CLICK_4) {
 			pending.action = ACTION_NONE; /* dieser Druck ist keine Musiktaste */
 			approve_phone();
+			stay_awake();
 		}
+		return;
+	}
+
+	if (gesture == GESTURE_CLICK_4) {
+		switch_off();
 		return;
 	}
 
@@ -308,6 +396,7 @@ static void on_gesture(enum gesture gesture)
 		return;
 	}
 
+	stay_awake();
 	pending.action = action;
 	pending.deadline = k_uptime_get() + PENDING_MS;
 	pending.id++;
@@ -331,6 +420,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		return; /* recycled() startet die Werbung neu */
 	}
 	current_conn = bt_conn_ref(conn);
+	if (off || asleep) {
+		/* Das Handy war einen Moment schneller als das Ausschalten. */
+		(void)bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+		return;
+	}
 	(void)k_work_cancel_delayable(&adv_work);
 	(void)k_work_reschedule(&security_work, K_MSEC(is_paired() ? SECURITY_TIMEOUT_PAIRED_MS
 								   : SECURITY_TIMEOUT_UNPAIRED_MS));
@@ -433,5 +527,6 @@ int remote_start(void)
 
 	battery_start();
 	advertise_fast();
+	stay_awake();
 	return 0;
 }

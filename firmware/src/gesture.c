@@ -14,6 +14,8 @@ static enum gesture from_clicks(uint8_t clicks)
 		return GESTURE_CLICK_2;
 	case 3:
 		return GESTURE_CLICK_3;
+	case 4:
+		return GESTURE_CLICK_4;
 	case 5:
 		return GESTURE_CLICK_5;
 	case 7:

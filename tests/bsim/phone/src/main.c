@@ -21,7 +21,7 @@ static struct {
 	const char *before;   /* Einstellungen als Hex: vorher im Knopf ... */
 	const char *write;    /* ... und neu zu schreiben */
 	int scan_at;          /* ms: ab wann gesucht wird */
-	int drop_at;          /* ms: Verbindung trennen, 0 = nie */
+	int drop_at;          /* ms: Verbindung trennen, 0 = nie. Im Test "off": spaetestens dann muss sie weg sein */
 	int rescan_at;        /* ms: danach wieder suchen */
 	int until;            /* ms: dann auswerten */
 	int input, input_ccc; /* vom Koppeln bekannte Handles, wie sie iOS zwischenspeichert */
@@ -460,6 +460,48 @@ static void test_return(void)
 	pass();
 }
 
+/* 4x oder langes Nichtstun schaltet den Funk aus: getrennt und nicht mehr zu finden, bis ein Druck ihn weckt. */
+static void test_off(void)
+{
+	int bonds = 0;
+
+	start();
+	bt_foreach_bond(BT_ID_DEFAULT, listen_only, &bonds);
+	CHECK(bonds == 1);
+	connect();
+	secure();
+	CHECK(k_sem_take(&disconnected_sem, K_MSEC(arg.drop_at ? arg.drop_at : 20000)) == 0,
+	      "Knopf trennt nicht");
+	k_sleep(K_MSEC(500));
+	peer_name[0] = 0;
+	peer_has_hid = peer_has_smp = false;
+	k_sem_reset(&done_sem);
+	CHECK(bt_le_scan_start(BT_LE_SCAN_ACTIVE, NULL) == 0);
+	sleep_until(arg.rescan_at);
+	CHECK(!peer_has_hid && !peer_has_smp, "Knopf funkt, obwohl er aus ist");
+	CHECK(bt_le_scan_stop() == 0);
+	connect();
+	secure();
+	sleep_until(arg.until);
+	CHECK(conn != NULL);
+	CHECK(pairings == 0);
+	check_reports();
+	pass();
+}
+
+/* Ohne Verbindung ausgeschaltet: nichts zu hoeren, bis er wieder eingeschaltet wird. */
+static void test_silent(void)
+{
+	start();
+	CHECK(bt_le_scan_start(BT_LE_SCAN_ACTIVE, NULL) == 0);
+	sleep_until(arg.rescan_at);
+	CHECK(!peer_has_hid && !peer_has_smp, "Knopf funkt, obwohl er aus ist");
+	CHECK(bt_le_scan_stop() == 0);
+	connect();
+	secure();
+	pass();
+}
+
 /* Verbindung reisst ab (Kanalmodell), Handy sucht erneut. */
 static void test_linkloss(void)
 {
@@ -608,6 +650,7 @@ static void test_prefs(void)
 		{1, 7, 2, 3, 0, 0x5E, 0x01, 1}, /* unbekannte Aktion */
 		{1, 1, 2, 3, 0, 0x10, 0x00, 1}, /* Klick-Tempo zu kurz */
 		{1, 0, 0, 0, 0, 0x5E, 0x01, 1}, /* gar keine Aktion */
+		{1, 1, 2, 3, 0, 0x5E, 0x01, 3}, /* unbekannter Schalter */
 	};
 	uint8_t before[8], wanted[8];
 
@@ -686,7 +729,7 @@ static void init(void)
 
 static const struct bst_test_instance tests[] = {
 	TEST(pair), TEST(return), TEST(linkloss), TEST(lost), TEST(stranger), TEST(intruder), TEST(unpair),
-	TEST(unapproved), TEST(prefs),
+	TEST(unapproved), TEST(prefs), TEST(off), TEST(silent),
 	TEST(update), TEST(confirm_denied), BSTEST_END_MARKER,
 };
 

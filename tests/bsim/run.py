@@ -107,7 +107,7 @@ class Sim:
         for who, cmd in commands.items():
             log = open(self.dir / f"{who}.log", "wb")
             procs[who] = subprocess.Popen(cmd, cwd=BIN, stdout=log, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + 180 # eine simulierte Stunde dauert
         try:
             for p in procs.values():
                 p.wait(max(1, deadline - time.monotonic()))
@@ -151,7 +151,7 @@ def pair():
     s = Sim("pair")
     # Der Druck bei 2 s bestaetigt die Kopplung und darf keinen Report ausloesen
     presses = (clicks(2000, 1) + clicks(10000, 1) + clicks(12000, 2) + clicks(14000, 3) + clicks(17000, 1, hold=1500)
-               + clicks(20000, 4))
+               + clicks(20000, 6))
     s.run(30, new_flash(slot0=IMAGE_OLD.read_bytes()), presses, test="pair", until=24000,
           expect="010002000400")
     expect(re.search(r"params interval=(3[6-9]|4[0-8]) latency=29 timeout=600", s.phone_log),
@@ -215,8 +215,8 @@ def intruder(s):
 
 
 def pair_without_press(s):
-    """Koppeln klappt sofort, gilt aber nur mit Knopfdruck. Ein Druck davor zaehlt nicht."""
-    r = Sim("no_press").run(45, new_flash(), clicks(4500, 1) + clicks(12000, 1, hold=1500),
+    """Koppeln klappt sofort, gilt aber nur mit Knopfdruck. Ein Druck davor zaehlt nicht, langes Halten und 4x auch nicht."""
+    r = Sim("no_press").run(45, new_flash(), clicks(4500, 1) + clicks(12000, 1, hold=1500) + clicks(15000, 4),
                             test="unapproved", scan_at=5000, expect="")
     at = int(re.search(r"getrennt nach (\d+) ms", r.phone_log).group(1))
     expect(29000 <= at <= 32000, f"Kopplung nach {at} ms statt etwa 30 s geloescht")
@@ -252,6 +252,62 @@ def unpair(s):
                       phone_flash=s.phone_flash)
 
 
+def switch_off(s):
+    """4x aus: kein Funk, Druecke bewirken nichts. 4x ein: verbindet sich wieder und steuert."""
+    r = Sim("off").run(35, s.button_flash, clicks(5000, 4) + clicks(10000, 1) + clicks(12000, 2) + clicks(14000, 7)
+                       + clicks(18000, 1, hold=1500) + clicks(21000, 4) + clicks(27000, 1),
+                       test="off", phone_flash=s.phone_flash, rescan_at=20500, until=32000, expect="0100",
+                       **s.handles)
+    for start, end, want, what in ((5000, 9000, 1, "aus"), (9900, 17900, 3, "Druck, waehrend er aus ist"),
+                                   (18000, 20900, 0, "langes Halten"), (21000, 26900, 4, "ein")):
+        n = led_flashes(r, start, end)
+        expect(n == want, f"LED bei '{what}': {n} statt {want}")
+    returning("off_after", s, button_flash=r.button_flash)
+
+
+def off_without_phone(s):
+    """Aus auch ohne Verbindung, und aus dem ausgeschalteten Zustand geht 5x."""
+    r = Sim("off_alone").run(40, s.button_flash, clicks(3000, 4) + clicks(35000, 5))
+    expect(reboot(r)[0] == "maintenance", "5x startet den Wartungsmodus nicht, wenn er aus ist")
+    Sim("off_silent").run(30, s.button_flash, clicks(1000, 4) + clicks(21500, 4) + clicks(27000, 1), test="silent",
+                          phone_flash=s.phone_flash, scan_at=3000, rescan_at=21000, until=29000)
+
+
+def sleeping(s, name):
+    """Stand mit 1 Stunde Auto-Sleep"""
+    return Sim(name).run(25, s.button_flash, maintenance=True, test="prefs", before="01010203005e0101",
+                         write="01010203005e0111").button_flash
+
+
+def auto_sleep(s):
+    """Eine Stunde nach dem letzten wirksamen Druck ist der Funk aus. Der naechste weckt und kommt an."""
+    r = Sim("sleep").run(3700, sleeping(s, "sleep_prefs"), clicks(60000, 1) + clicks(1800000, 1, hold=1500)
+                         + clicks(3675000, 1, hold=1500) + clicks(3681000, 2), test="off", phone_flash=s.phone_flash,
+                         drop_at=3670000, rescan_at=3680500, until=3695000, expect="01000200", **s.handles)
+    at = int(re.search(r"getrennt nach (\d+) ms", r.phone_log).group(1))
+    expect(3660000 <= at <= 3664000, f"eingeschlafen nach {at} ms")
+    n = led_flashes(r, 3600000, 3680900)
+    expect(n == 0, f"LED leuchtet beim Einschlafen oder langen Halten: {n}")
+
+
+def auto_sleep_switch_on(s):
+    """4x bei schlafendem Knopf schaltet ein: wer ihn fuer aus haelt, bekommt, was er will."""
+    r = Sim("sleep_on").run(3710, sleeping(s, "sleep_on_prefs"), clicks(3650000, 4) + clicks(3700000, 1),
+                            test="silent", phone_flash=s.phone_flash, scan_at=3605000, rescan_at=3649000)
+    n = led_flashes(r, 3650000, 3655000)
+    expect(n == 4, f"LED: {n} statt 4 Blitze")
+
+
+def no_auto_sleep(s):
+    """Ab Werk schlaeft er nie ein, und 4x bleibt auch mit Auto-Sleep aus."""
+    returning_s = Sim("sleep_never").run(3700, s.button_flash, clicks(3690000, 1), test="return",
+                                         phone_flash=s.phone_flash, until=3695000, expect="0100", **s.handles)
+    expect("getrennt" not in returning_s.phone_log.split("report")[0], "trennt ohne Auto-Sleep")
+    Sim("sleep_off").run(3720, sleeping(s, "sleep_off_prefs"), clicks(3000, 4) + clicks(3640000, 1)
+                         + clicks(3700000, 4), test="silent", phone_flash=s.phone_flash, scan_at=3590000,
+                         rescan_at=3699000)
+
+
 def maintenance_enter(s):
     r = Sim("maint_enter").run(10, s.button_flash, clicks(2000, 5))
     expect(reboot(r)[0] == "maintenance", "5x startet den Wartungsmodus nicht")
@@ -274,7 +330,7 @@ def maintenance_timeout(s):
 
 def prefs(s):
     """Einstellungen im Wartungsmodus aendern: sie bleiben, wirken im Betrieb und lassen die Kopplung in Ruhe."""
-    default, changed = "01010203005e0101", "0104050006580200"
+    default, changed = "01010203005e0101", "0104050006580240"
     r = Sim("prefs").run(25, s.button_flash, maintenance=True, test="prefs", before=default, write=changed)
     # Lauter, leiser (Doppelklick mit 450 ms Pause), 3x ohne Aktion, lang = stumm
     u = returning("prefs_used", s, button_flash=r.button_flash, expected="080010002000",
@@ -334,7 +390,7 @@ def confirm_denied(s):
 
 
 SCENARIOS = [battery_change, pending_press, pending_expired, link_loss, stranger, intruder,
-             pair_without_press, pair_interrupted, pair_legacy, unpair, maintenance_enter, maintenance_exit, maintenance_timeout, update,
+             pair_without_press, pair_interrupted, pair_legacy, unpair, switch_off, off_without_phone, auto_sleep, auto_sleep_switch_on, no_auto_sleep, maintenance_enter, maintenance_exit, maintenance_timeout, update,
              prefs, confirm, confirm_lost, confirm_denied]
 
 

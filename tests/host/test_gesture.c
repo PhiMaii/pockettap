@@ -76,13 +76,13 @@ static void test_click_counts(void)
 	CHECK_EQ(clicks(1), GESTURE_CLICK_1);
 	CHECK_EQ(clicks(2), GESTURE_CLICK_2);
 	CHECK_EQ(clicks(3), GESTURE_CLICK_3);
+	CHECK_EQ(clicks(4), GESTURE_CLICK_4);
 	CHECK_EQ(clicks(5), GESTURE_CLICK_5);
 	CHECK_EQ(clicks(7), GESTURE_CLICK_7);
 }
 
 static void test_unassigned_counts_do_nothing(void)
 {
-	CHECK_EQ(clicks(4), GESTURE_NONE);
 	CHECK_EQ(clicks(6), GESTURE_NONE);
 	CHECK_EQ(clicks(8), GESTURE_NONE);
 	CHECK_EQ(clicks(256 + 1), GESTURE_NONE); /* Zaehler darf nicht ueberlaufen */

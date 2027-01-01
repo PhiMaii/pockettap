@@ -28,6 +28,7 @@ static void test_defaults(void)
 	CHECK_EQ(prefs_action(&prefs_default, GESTURE_LONG), ACTION_NONE);
 	CHECK_EQ(prefs_default.click_gap_ms, 350);
 	CHECK_EQ(prefs_default.led, true);
+	CHECK_EQ(prefs_default.sleep_hours, 0);
 }
 
 static void test_fixed_gestures_have_no_action(void)
@@ -39,7 +40,7 @@ static void test_fixed_gestures_have_no_action(void)
 
 static void test_round_trip(void)
 {
-	const uint8_t data[PREFS_SIZE] = {1, 4, 5, 0, 6, 0x58, 0x02, 0};
+	const uint8_t data[PREFS_SIZE] = {1, 4, 5, 0, 6, 0x58, 0x02, 0x80};
 	uint8_t again[PREFS_SIZE];
 	struct prefs p;
 
@@ -50,6 +51,7 @@ static void test_round_trip(void)
 	CHECK_EQ(prefs_action(&p, GESTURE_LONG), ACTION_MUTE);
 	CHECK_EQ(p.click_gap_ms, 600);
 	CHECK_EQ(p.led, false);
+	CHECK_EQ(p.sleep_hours, 8);
 	prefs_encode(&p, again);
 	CHECK_EQ(memcmp(data, again, sizeof(data)), 0);
 }
@@ -67,7 +69,8 @@ static void test_rejects_bad_values(void)
 		CHECK_EQ(accepts(at, 6), true);
 		CHECK_EQ(accepts(at, 7), false);
 	}
-	CHECK_EQ(accepts(7, 2), false);
+	CHECK_EQ(accepts(7, 0x12), false);
+	CHECK_EQ(accepts(7, 0xF1), true);
 	/* Ohne jede Aktion liesse sich nie wieder ein Update bestaetigen */
 	CHECK_EQ(prefs_decode(&p, nothing, sizeof(nothing)), false);
 	/* Abgelehntes veraendert nichts */
