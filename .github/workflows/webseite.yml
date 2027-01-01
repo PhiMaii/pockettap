@@ -1,0 +1,38 @@
+# Veroeffentlicht web/ auf GitHub Pages, sobald sich dort etwas aendert und die Tests bestehen.
+name: Webseite
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "tests/web/**"]
+  workflow_dispatch: # von Hand: Actions -> Webseite -> Run workflow
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test tests/web/test.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
