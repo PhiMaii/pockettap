@@ -1,11 +1,12 @@
 /* Verbindung zum Knopf im Wartungsmodus: lesen, Einstellungen speichern, Firmware hochladen. */
+import { t } from "../lang.js";
 import { cborDecode, cborEncode, decodePrefs, encodePrefs, NAME, sameBytes, UUID } from "./protocol.js";
 
 const READ = 0;
 const WRITE = 2;
 const OS = 0;
 const IMAGE = 1;
-const LOST = "Die Verbindung zum Knopf ist abgerissen.";
+const LOST = t("Die Verbindung zum Knopf ist abgerissen.", "The connection to the button was lost.");
 
 /*
  * Wie viel in ein Funkpaket passt, verraet Web Bluetooth nicht. Also gross anfangen und beim
@@ -80,7 +81,7 @@ export class Button extends EventTarget {
     const wanted = encodePrefs(prefs);
     await this.#prefs.writeValueWithResponse(wanted);
     const stored = bytes(await this.#prefs.readValue());
-    if (!sameBytes(stored, wanted)) throw new Error("Der Knopf hat die Einstellungen nicht übernommen.");
+    if (!sameBytes(stored, wanted)) throw new Error(t("Der Knopf hat die Einstellungen nicht übernommen.", "The button did not accept the settings."));
     this.prefs = decodePrefs(stored);
   }
 
@@ -102,19 +103,23 @@ export class Button extends EventTarget {
   async update(image, progress) {
     const running = await this.#running();
     if (!running.confirmed) {
-      throw new Error("Die laufende Firmware ist noch nicht bestätigt. Drücke zuerst bei laufender Musik 1×.");
+      throw new Error(t("Die laufende Firmware ist noch nicht bestätigt. Drücke zuerst bei laufender Musik 1×.",
+        "The running firmware is not confirmed yet. First press once while music is playing."));
     }
-    if (sameBytes(running.hash, image.hash)) throw new Error("Genau diese Firmware läuft schon auf dem Knopf.");
+    if (sameBytes(running.hash, image.hash)) throw new Error(t("Genau diese Firmware läuft schon auf dem Knopf.",
+      "The button is already running exactly this firmware."));
 
     await this.#upload(image.data, progress);
 
     const stored = (await this.#images()).find((i) => i.slot === 1);
     if (!stored || !sameBytes(stored.hash, image.hash)) {
-      throw new Error("Das Image im Knopf stimmt nicht mit der Datei überein. Bitte noch einmal hochladen.");
+      throw new Error(t("Das Image im Knopf stimmt nicht mit der Datei überein. Bitte noch einmal hochladen.",
+        "The image in the button doesn’t match the file. Please upload it again."));
     }
     await this.#request(WRITE, IMAGE, 0, { hash: image.hash, confirm: false });
     const marked = (await this.#images()).find((i) => i.slot === 1);
-    if (!marked?.pending || marked.permanent) throw new Error("Der Knopf hat das Update nicht vorgemerkt.");
+    if (!marked?.pending || marked.permanent) throw new Error(t("Der Knopf hat das Update nicht vorgemerkt.",
+      "The button did not schedule the update."));
     await this.restart();
   }
 
@@ -148,7 +153,8 @@ export class Button extends EventTarget {
     progress(off, data.length);
     while (off < data.length) {
       const next = (await send(off, packet, 30000)).off;
-      if (!(next > off && next <= data.length)) throw new Error("Der Knopf meldet eine unerwartete Position.");
+      if (!(next > off && next <= data.length)) throw new Error(t("Der Knopf meldet eine unerwartete Position.",
+        "The button reported an unexpected position."));
       off = next;
       progress(off, data.length);
     }
@@ -166,14 +172,15 @@ export class Button extends EventTarget {
     let timer;
     const reply = new Promise((resolve, reject) => {
       this.#waiting = { sequence, resolve, reject };
-      timer = setTimeout(() => reject(new Error("Der Knopf antwortet nicht.")), timeout);
+      timer = setTimeout(() => reject(new Error(t("Der Knopf antwortet nicht.", "The button is not responding."))), timeout);
     });
     reply.catch(() => {}); /* scheitert schon das Senden, wartet niemand mehr darauf */
     try {
       await this.#smp.writeValueWithoutResponse(packet);
       const answer = await reply;
       if (answer.rc) {
-        throw Object.assign(new Error(`Der Knopf lehnt ab (Fehler ${answer.rc}).`), { refused: true });
+        throw Object.assign(new Error(t(`Der Knopf lehnt ab (Fehler ${answer.rc}).`,
+          `The button refused (error ${answer.rc}).`)), { refused: true });
       }
       return answer;
     } finally {

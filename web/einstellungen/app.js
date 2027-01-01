@@ -1,16 +1,17 @@
 /* Oberflaeche. Alles Technische steht in button.js und protocol.js. */
+import { LOCALE, percent, t } from "../lang.js";
 import { outlook, readings, roughDate } from "./battery.js";
 import { Button } from "./button.js";
 import { BatteryChart } from "./chart.js";
 import { formatTime, Log } from "./log.js";
-import { ACTIONS, CLICK_GAP, compareVersions, DEFAULT_PREFS, parseImage } from "./protocol.js";
+import { ACTIONS, CLICK_GAP, compareVersions, confirmGesture, DEFAULT_PREFS, parseImage } from "./protocol.js";
 import { fetchImage, loadReleases, suggestion } from "./releases.js";
 
 const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 
-const GESTURES = [["1× drücken", ""], ["2× drücken", ""], ["3× drücken", ""],
-  ["Lang halten", "Ab 0,8 Sekunden, passiert in der Tasche leicht aus Versehen"]];
+const GESTURES = [[t("1× drücken", "Press 1×"), ""], [t("2× drücken", "Press 2×"), ""], [t("3× drücken", "Press 3×"), ""],
+  [t("Lang halten", "Hold"), t("Ab 0,8 Sekunden, passiert in der Tasche leicht aus Versehen", "0.8 seconds or more, happens easily by accident in a pocket")]];
 
 /*
  * off         nicht verbunden        busy        Update wird hochgeladen
@@ -18,10 +19,13 @@ const GESTURES = [["1× drücken", ""], ["2× drücken", ""], ["3× drücken", "
  * on          verbunden              restarting  Knopf startet neu
  * saving      speichert              ready       Knopf ist wieder Fernbedienung
  */
-const STATUS = {
+const STATUS = t({
   off: "Nicht verbunden", connecting: "Verbinde …", on: "Verbunden", saving: "Speichere …",
   busy: "Update läuft", done: "Update ist drauf", restarting: "Startet neu …", ready: "Fertig",
-};
+}, {
+  off: "Not connected", connecting: "Connecting …", on: "Connected", saving: "Saving …",
+  busy: "Updating", done: "Update installed", restarting: "Restarting …", ready: "Done",
+});
 /* Welche Inhalte rechts stehen. Wechselt das, blendet die Seite ueber. */
 const VIEW = {
   off: "intro", connecting: "intro", on: "settings", saving: "settings", restarting: "settings",
@@ -66,22 +70,24 @@ const chart = new BatteryChart($("chart"));
 function showHistory() {
   const list = readings(log.entries);
   const { since, used, empty } = outlook(list);
-  const from = since?.toLocaleDateString("de", { day: "numeric", month: "long" });
-  $("outlook").textContent = !since ? "Noch keine Messung"
-    : empty ? `Reicht bei diesem Tempo bis etwa ${roughDate(empty)}` : "Noch zu früh für eine Schätzung";
-  $("outlook-why").textContent = !since ? "Bei jedem Verbinden kommt ein Punkt dazu."
-    : empty ? `Seit dem ${from} ${used} Prozentpunkte verbraucht. Das ist grob geschätzt.`
-      : "Dafür braucht es mindestens 7 Tage und 10 Prozentpunkte Verbrauch mit derselben Batterie.";
+  const from = since?.toLocaleDateString(LOCALE, { day: "numeric", month: "long" });
+  $("outlook").textContent = !since ? t("Noch keine Messung", "No reading yet")
+    : empty ? t(`Reicht bei diesem Tempo bis etwa ${roughDate(empty)}`, `At this rate it lasts until about ${roughDate(empty)}`)
+      : t("Noch zu früh für eine Schätzung", "Too early for an estimate");
+  $("outlook-why").textContent = !since ? t("Bei jedem Verbinden kommt ein Punkt dazu.", "Every connection adds a point.")
+    : empty ? t(`Seit dem ${from} ${used} Prozentpunkte verbraucht. Das ist grob geschätzt.`, `${used} percentage points used since ${from}. This is a rough estimate.`)
+      : t("Dafür braucht es mindestens 7 Tage und 10 Prozentpunkte Verbrauch mit derselben Batterie.",
+        "It takes at least 7 days and 10 percentage points of use on the same battery.");
   chart.show(list);
 }
 
 $("log-save").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([log.toCsv()], { type: "text/csv" }));
-  Object.assign(document.createElement("a"), { href: url, download: "pockettap-protokoll.csv" }).click();
+  Object.assign(document.createElement("a"), { href: url, download: t("pockettap-protokoll.csv", "pockettap-log.csv") }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 $("log-clear").addEventListener("click", () => {
-  if (!confirm("Das ganze Protokoll löschen? Der Batterieverlauf ist dann auch weg.")) return;
+  if (!confirm(t("Das ganze Protokoll löschen? Der Batterieverlauf ist dann auch weg.", "Delete the whole log? This also removes the battery history."))) return;
   log.clear();
   showLog();
 });
@@ -96,9 +102,10 @@ function message(text) {
 
 function explain(error) {
   if (error.name === "NetworkError") {
-    return "Die Verbindung hat nicht geklappt. Blinkt die LED noch? Sonst drücke wieder 5× und versuche es erneut.";
+    return t("Die Verbindung hat nicht geklappt. Blinkt die LED noch? Sonst drücke wieder 5× und versuche es erneut.",
+      "Connecting failed. Is the LED still blinking? If not, press 5× again and retry.");
   }
-  if (error.name === "SecurityError") return "Der Browser lässt Bluetooth auf dieser Seite nicht zu.";
+  if (error.name === "SecurityError") return t("Der Browser lässt Bluetooth auf dieser Seite nicht zu.", "The browser doesn’t allow Bluetooth on this page.");
   return error.message;
 }
 
@@ -110,21 +117,23 @@ function setState(next) {
   document.body.dataset.state = state;
   document.body.toggleAttribute("data-ok", state === "ready");
   $("status").textContent = STATUS[state];
-  $("battery").textContent = on ? `${button.battery} %` : "–";
+  $("battery").textContent = on ? percent(button.battery) : "–";
   $("version").textContent = on ? button.version : "–";
   show("connect", !on);
   $("connect").disabled = state === "connecting" || !navigator.bluetooth;
-  $("connect").textContent = state === "connecting" ? "Verbinde …" : "Mit Knopf verbinden";
+  $("connect").textContent = state === "connecting" ? STATUS.connecting : t("Mit Knopf verbinden", "Connect to button");
   show("finish", on);
   $("finish").disabled = waiting || state === "busy";
-  $("finish").textContent = state === "restarting" ? "Knopf startet neu …"
-    : state === "busy" ? "Bitte warten …" : "Fertig, Knopf neu starten";
-  $("save").textContent = state === "saving" ? "Speichere …" : "Im Knopf speichern";
+  $("finish").textContent = state === "restarting" ? t("Knopf startet neu …", "Button is restarting …")
+    : state === "busy" ? t("Bitte warten …", "Please wait …") : t("Fertig, Knopf neu starten", "Done, restart button");
+  $("save").textContent = state === "saving" ? STATUS.saving : t("Im Knopf speichern", "Save to button");
   document.querySelector("main").inert = waiting;
 
   show("intro", state === "off" || state === "connecting");
   show("prefs", on && button.prefs !== null && state !== "busy");
   show("old", on && button.prefs === null && state !== "busy");
+  show("sleep-row", on && compareVersions(button.version, "0.4.0") >= 0);
+  show("fixed-off", on && compareVersions(button.version, "0.3.0") >= 0);
   show("update", on);
   show("pick", state !== "busy");
   show("running", state === "busy");
@@ -167,6 +176,7 @@ function readForm() {
     actions: GESTURES.map((_, i) => Number($(`gesture-${i}`).value)),
     clickGap: Number($("gap").value),
     led: $("led").checked,
+    sleep: Number($("sleep").value),
   };
 }
 
@@ -174,18 +184,20 @@ function fillForm(prefs) {
   prefs.actions.forEach((action, i) => { $(`gesture-${i}`).value = action; });
   $("gap").value = prefs.clickGap;
   $("led").checked = prefs.led;
+  $("sleep").value = prefs.sleep;
   formChanged();
 }
 
 function formChanged() {
-  $("gap-text").textContent = `${(Number($("gap").value) / 1000).toLocaleString("de", { minimumFractionDigits: 2 })} s`;
+  $("gap-text").textContent = `${(Number($("gap").value) / 1000).toLocaleString(LOCALE, { minimumFractionDigits: 2 })} s`;
   $("save").disabled = JSON.stringify(readForm()) === JSON.stringify(button?.prefs);
   $("saved").textContent = "";
 }
 
-function describe({ actions, clickGap, led }) {
-  return ["1×", "2×", "3×", "lang"].map((name, i) => `${name} ${ACTIONS[actions[i]]}`).join(", ")
-    + `, Tempo ${clickGap} ms, LED ${led ? "an" : "aus"}`;
+function describe({ actions, clickGap, led, sleep }) {
+  return ["1×", "2×", "3×", t("lang", "hold")].map((name, i) => `${name} ${ACTIONS[actions[i]]}`).join(", ")
+    + t(`, Tempo ${clickGap} ms, LED ${led ? "an" : "aus"}, Auto-Sleep ${sleep ? `${sleep} h` : "nie"}`,
+      `, click speed ${clickGap} ms, LED ${led ? "on" : "off"}, Auto-sleep ${sleep ? `${sleep} h` : "never"}`);
 }
 
 $("prefs").addEventListener("input", formChanged);
@@ -199,14 +211,14 @@ $("prefs").addEventListener("submit", async (event) => {
     message(); /* erst jetzt: verschwaende eine alte Meldung sofort, ruckte die Seite zweimal */
     setState("on");
     formChanged();
-    $("saved").textContent = "Gespeichert, gilt nach dem Neustart.";
-    note("Einstellungen gespeichert", describe(button.prefs));
+    $("saved").textContent = t("Gespeichert, gilt nach dem Neustart.", "Saved, takes effect after the restart.");
+    note(t("Einstellungen gespeichert", "Settings saved"), describe(button.prefs));
     flash();
   } catch (e) {
-    note("Speichern gescheitert", e.message);
+    note(t("Speichern gescheitert", "Saving failed"), e.message);
     if (!button) return; /* getrennt, das meldet connectionLost() */
     setState("on");
-    message(`Nicht gespeichert: ${explain(e)}`);
+    message(t(`Nicht gespeichert: ${explain(e)}`, `Not saved: ${explain(e)}`));
   }
 });
 
@@ -219,7 +231,8 @@ $("connect").addEventListener("click", async () => {
     const found = await Button.connect(navigator.bluetooth);
     found.addEventListener("disconnect", () => connectionLost(found));
     button = found;
-    note("Verbunden", `Firmware ${found.version}, Batterie ${found.battery} %`);
+    /* Daraus entsteht der Batterieverlauf, siehe readings() */
+    note(STATUS.on, t(`Firmware ${found.version}, Batterie ${found.battery} %`, `Firmware ${found.version}, battery ${found.battery}%`));
     if (found.prefs) fillForm(found.prefs);
     await offerReleases();
     if (!button) return; /* inzwischen getrennt, schon gemeldet */
@@ -227,12 +240,13 @@ $("connect").addEventListener("click", async () => {
     setState("on");
     flash();
     if (!found.confirmed) {
-      message("Diese Firmware ist noch nicht bestätigt. Beim nächsten Neustart des Knopfs kommt die alte zurück.");
+      message(t("Diese Firmware ist noch nicht bestätigt. Beim nächsten Neustart des Knopfs kommt die alte zurück.",
+        "This firmware is not confirmed yet. The old one returns the next time the button restarts."));
     }
   } catch (e) {
     /* NotFoundError: Auswahlfenster geschlossen, dann bleibt alles wie es war */
     const closed = e.name === "NotFoundError";
-    if (!closed) note("Verbinden gescheitert", e.message);
+    if (!closed) note(t("Verbinden gescheitert", "Connecting failed"), e.message);
     setState(closed ? before : "off");
     if (!closed) message(explain(e));
   }
@@ -242,9 +256,10 @@ $("connect").addEventListener("click", async () => {
 function connectionLost(which) {
   if (which !== button || state === "busy" || state === "restarting") return;
   button = null;
-  note("Getrennt", "Knopf gedrückt, außer Reichweite oder Zeit abgelaufen");
+  note(t("Getrennt", "Disconnected"), t("Knopf gedrückt, außer Reichweite oder Zeit abgelaufen", "Button pressed, out of range or timed out"));
   setState("off");
-  message("Die Verbindung ist beendet. Zum Weitermachen wieder 5× drücken und neu verbinden.");
+  message(t("Die Verbindung ist beendet. Zum Weitermachen wieder 5× drücken und neu verbinden.",
+    "The connection has ended. To continue, press 5× again and reconnect."));
 }
 
 /* Selbst trennen: bis der Browser den Neustart bemerkt, vergehen sonst mehrere Sekunden. */
@@ -256,15 +271,16 @@ function letGo(next) {
 }
 
 $("finish").addEventListener("click", async () => {
-  if (!$("save").disabled && button.prefs && !confirm("Die Änderungen sind noch nicht gespeichert. Trotzdem neu starten?")) return;
+  if (!$("save").disabled && button.prefs && !confirm(t("Die Änderungen sind noch nicht gespeichert. Trotzdem neu starten?",
+    "Your changes are not saved yet. Restart anyway?"))) return;
   setState("restarting");
   try {
     await Promise.all([button.restart(), pause(900)]);
-    note("Knopf neu gestartet", "");
+    note(t("Knopf neu gestartet", "Button restarted"), "");
     message();
     letGo("ready");
   } catch (e) {
-    note("Neustart gescheitert", e.message);
+    note(t("Neustart gescheitert", "Restart failed"), e.message);
     if (button.connected) setState("on");
     else letGo("off");
     message(explain(e));
@@ -280,19 +296,21 @@ async function offerReleases() {
     releases = await loadReleases();
   } catch (e) {
     releases = [];
-    problem = `${e.message} Eine eigene Datei kannst du trotzdem einspielen.`;
+    problem = t(`${e.message} Eine eigene Datei kannst du trotzdem einspielen.`, `${e.message} You can still install your own file.`);
   }
   if (!button) return;
   const newer = suggestion(releases, button.version);
   $("suggest-title").textContent = problem
-    || (newer ? `Version ${newer.version} ist verfügbar` : "Du hast die neueste Version.");
+    || (newer ? t(`Version ${newer.version} ist verfügbar`, `Version ${newer.version} is available`)
+      : t("Du hast die neueste Version.", "You have the latest version."));
   $("suggest-notes").textContent = newer?.notes ?? "";
   show("suggest-start", newer !== null);
   $("news").querySelector("a").textContent = newer?.version ?? "";
 
-  $("release").replaceChildren(new Option("Bitte wählen", ""), ...releases.map((release) => {
+  $("release").replaceChildren(new Option(t("Bitte wählen", "Please choose"), ""), ...releases.map((release) => {
     const order = compareVersions(release.version, button.version);
-    const option = new Option(release.version + (order === 0 ? " (läuft gerade)" : order < 0 ? " (älter)" : " (neuer)"), release.version);
+    const hint = order === 0 ? t("läuft gerade", "running now") : order < 0 ? t("älter", "older") : t("neuer", "newer");
+    const option = new Option(`${release.version} (${hint})`, release.version);
     option.disabled = order === 0;
     return option;
   }));
@@ -301,6 +319,7 @@ async function offerReleases() {
   choose(null);
 }
 
+const CHECKING = t("Wird geprüft …", "Checking …");
 let choice = 0; /* nur die juengste Auswahl zaehlt, falls eine fruehere noch laedt */
 
 /* load liefert die gepruefte Datei, text beschreibt sie */
@@ -308,7 +327,7 @@ async function choose(load, { label = "", notes = "", warning = "" } = {}) {
   const mine = ++choice;
   image = null;
   show("start", false);
-  $("chosen").textContent = load ? "Wird geprüft …" : "";
+  $("chosen").textContent = load ? CHECKING : "";
   $("chosen-notes").textContent = $("chosen-warning").textContent = "";
   if (!load) return;
   try {
@@ -316,7 +335,7 @@ async function choose(load, { label = "", notes = "", warning = "" } = {}) {
     if (mine !== choice) return;
     image = loaded;
     const older = button && compareVersions(image.version, button.version) < 0;
-    $("chosen").textContent = `${label}Version ${image.version}${older ? ", älter als die laufende" : ""}`;
+    $("chosen").textContent = `${label}Version ${image.version}${older ? t(", älter als die laufende", ", older than the running one") : ""}`;
     $("chosen-notes").textContent = notes;
     $("chosen-warning").textContent = warning;
     show("start", true);
@@ -350,9 +369,10 @@ function progress(done, total, started) {
   const seconds = ((performance.now() - started) / 1000) * (1 / share - 1);
   $("bar").value = share * 100;
   document.body.style.setProperty("--share", share * 100);
-  $("percent").textContent = `${Math.floor(share * 100)} %`;
-  $("left").textContent = share < 0.03 ? "" : done === total ? "Wird geprüft …"
-    : seconds < 60 ? "noch unter einer Minute" : `noch etwa ${Math.ceil(seconds / 60)} Minuten`;
+  $("percent").textContent = percent(Math.floor(share * 100));
+  $("left").textContent = share < 0.03 ? "" : done === total ? CHECKING
+    : seconds < 60 ? t("noch unter einer Minute", "less than a minute left")
+      : t(`noch etwa ${Math.ceil(seconds / 60)} Minuten`, `about ${Math.ceil(seconds / 60)} minutes left`);
 }
 
 async function install(load, origin) {
@@ -366,29 +386,63 @@ async function install(load, origin) {
   try {
     const next = await load();
     to = next.version;
-    note("Update gestartet", `${from} → ${to}, ${origin}, ${next.data.length} Bytes`);
+    note(t("Update gestartet", "Update started"), `${from} → ${to}, ${origin}, ${next.data.length} bytes`);
     await button.update(next, (done, total) => {
       share = done / total;
       progress(done, total, started);
     });
-    note("Update hochgeladen", `${from} → ${to} in ${Math.round((performance.now() - started) / 1000)} s, Bestätigung am Knopf fehlt noch`);
+    note(t("Update hochgeladen", "Update uploaded"), `${from} → ${to}, ${Math.round((performance.now() - started) / 1000)} s, `
+      + t("Bestätigung am Knopf fehlt noch", "not yet confirmed on the button"));
+    const { prefs } = button;
     letGo("done");
+    countDown(prefs, to);
     flash();
   } catch (e) {
-    note("Update gescheitert", `${from} → ${to} bei ${Math.floor(share * 100)} %: ${e.message}`);
+    note(t("Update gescheitert", "Update failed"), `${from} → ${to}, ${percent(Math.floor(share * 100))}: ${e.message}`);
     if (button.connected) setState("on");
     else letGo("off");
-    message(`${explain(e)} Die bisherige Firmware läuft weiter.`);
+    message(`${explain(e)} ${t("Die bisherige Firmware läuft weiter.", "The previous firmware keeps running.")}`);
   }
 }
 
+/*
+ * Nach dem Update startet der Knopf neu und verbindet sich mit dem Handy. Dann fehlt noch ein Druck. Ob er ankam,
+ * erfaehrt die Seite nicht, denn sie ist getrennt. Die LED zeigt es: sie blinkt genau dann, wenn die Firmware bestaetigt ist.
+ */
+const RECONNECT = 15; /* Sekunden */
+let countdown;
+
+function countDown(prefs, version) {
+  const gesture = confirmGesture(prefs, version);
+  const press = gesture === 3 ? t("lang halten", "hold the button") : t(`${gesture + 1}× drücken`, `press ${gesture + 1}×`);
+  const end = performance.now() + RECONNECT * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+    const now = left === 0;
+    document.body.toggleAttribute("data-press", now);
+    document.body.style.setProperty("--wait", ((RECONNECT - left) / RECONNECT) * 100);
+    $("done-title").textContent = now ? t(`Jetzt ${press}`, `Now ${press}`) : t(`Gleich noch ${press}`, `Get ready to ${press}`);
+    $("seconds").textContent = now ? (gesture === 3 ? "●" : `${gesture + 1}×`) : left;
+    $("done-text").textContent = !now ? t("Der Knopf verbindet sich gerade mit dem Handy. Spiele dort schon mal Musik ab.",
+      "The button is connecting to your phone. Start some music there in the meantime.")
+      : prefs?.led === false ? t("Reagiert das Handy, ist das Update endgültig.", "If the phone responds, the update is permanent.")
+        : t("Blinkt die LED einmal kurz, ist das Update endgültig.", "If the LED blinks once, the update is permanent.");
+    if (now) clearInterval(countdown);
+  };
+  clearInterval(countdown);
+  tick();
+  countdown = setInterval(tick, 250);
+}
+
+const FROM_SITE = t("von der Webseite", "from the website");
+
 $("start").addEventListener("click", () => {
   const chosen = image;
-  install(async () => chosen, $("release").value ? "von der Webseite" : "eigene Datei");
+  install(async () => chosen, $("release").value ? FROM_SITE : t("eigene Datei", "own file"));
 });
 $("suggest-start").addEventListener("click", () => {
   const release = suggestion(releases, button.version);
-  install(() => fetchImage(release), "von der Webseite");
+  install(() => fetchImage(release), FROM_SITE);
 });
 
 addEventListener("beforeunload", (e) => { if (state === "busy") e.preventDefault(); });
@@ -398,7 +452,9 @@ addEventListener("beforeunload", (e) => { if (state === "busy") e.preventDefault
 showLog();
 setState("off");
 if (!isSecureContext) {
-  message("Bluetooth geht nur über eine sichere Verbindung. Öffne diese Seite mit https:// am Anfang der Adresse.");
+  message(t("Bluetooth geht nur über eine sichere Verbindung. Öffne diese Seite mit https:// am Anfang der Adresse.",
+    "Bluetooth needs a secure connection. Open this page with https:// at the start of the address."));
 } else if (!navigator.bluetooth) {
-  message("Dieser Browser kann kein Web Bluetooth. Öffne die Seite in Chrome oder Edge am PC.");
+  message(t("Dieser Browser kann kein Web Bluetooth. Öffne die Seite in Chrome oder Edge am PC.",
+    "This browser doesn’t support Web Bluetooth. Open the page in Chrome or Edge on a PC."));
 }

@@ -18,10 +18,17 @@ Bluetooth page for settings and firmware updates. Documentation is in German.*
 | 2× drücken | Nächster Titel |
 | 3× drücken | Vorheriger Titel |
 | Lang halten (ab 0,8 s) | Nichts, aber einstellbar |
+| 4× drücken | Aus- und wieder einschalten (ab 0.3.0) |
 | 5× drücken | Wartungsmodus für Einstellungen und Updates |
 | 7× drücken | Kopplung mit dem Handy löschen |
 
 Die Aktionen der ersten vier Gesten lassen sich ändern, auch auf Lauter, Leiser und Stumm.
+
+**Ausschalten:** Nach 4× leuchtet die LED eine Sekunde, der Funk ist aus und kein Druck erreicht mehr das Handy. Nach
+erneut 4× blinkt sie viermal und der Knopf verbindet sich wieder. Nach einem Batteriewechsel ist er immer ein.
+
+**Auto-Sleep (ab 0.4.0):** Auf Wunsch geht der Funk nach 1, 2, 4 oder 8 Stunden ohne Druck von selbst aus. Der nächste
+Druck weckt den Knopf und wird nachgeholt, sobald er wieder verbunden ist. Ab Werk ist das aus.
 
 **Koppeln:** In den Bluetooth-Einstellungen auf „PocketTap“ tippen und bestätigen. Danach blinkt die LED schnell. Erst
 ein Druck auf den Knopf innerhalb von 25 Sekunden macht die Kopplung gültig, sonst löscht er sie wieder. So kann sich
@@ -34,9 +41,13 @@ niemand unbemerkt verbinden.
 <https://pockettap.phimai.net/einstellungen/> stellt den echten Knopf ein, in Chrome oder Edge am PC: 5× drücken und
 verbinden.
 
-Die Einstellungen zeigen Batterie samt Verlauf und Version, ändern Gesten, Klick-Tempo und LED und spielen Updates
+Die Einstellungen zeigen Batterie samt Verlauf und Version, ändern Gesten, Klick-Tempo, LED und Auto-Sleep und spielen Updates
 ein. Eine neuere Version wird vorgeschlagen. Ältere Versionen und eigene Dateien gehen auch. Ein Protokoll hält
 Verbindungen und Updates fest. Es bleibt im Browser und wird nirgendwohin gesendet.
+
+Klappt etwas nicht, führt die [Hilfe](https://pockettap.phimai.net/hilfe/) mit ein paar Fragen zur Lösung. Alle Seiten
+gibt es auch auf [Englisch](https://pockettap.phimai.net/en/). In Chrome lässt sich die Seite als App installieren, nach
+dem ersten Besuch geht sie auch ohne Internet.
 
 Zum Entwickeln läuft sie auch lokal: `python scripts/web.py`, dann <http://localhost:8080>.
 

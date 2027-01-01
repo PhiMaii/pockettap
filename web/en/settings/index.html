@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<meta name="theme-color" content="#3b432f">
+<title>PocketTap settings</title>
+<link rel="icon" href="../../icon.svg">
+<link rel="apple-touch-icon" href="../../icon-full.png">
+<link rel="manifest" href="../app.webmanifest">
+<link rel="alternate" hreflang="de" href="../../einstellungen/">
+<link rel="stylesheet" href="../../einstellungen/style.css">
+<script type="module" src="../../offline.js"></script>
+<script type="module" src="../../einstellungen/app.js"></script>
+</head>
+<body data-state="off">
+
+<header>
+  <h1><a href="../">PocketTap</a></h1>
+  <svg class="pocket" viewBox="0 0 400 330" aria-hidden="true">
+    <path class="lining" d="M44 78 L356 52 L362 96 L50 122 Z"/>
+    <path class="cloth" d="M40 96 L366 69 L352 300 Q350 320 330 321 L76 326 Q56 326 54 306 Z"/>
+    <path class="stitch" d="M52 110 L354 85 L341 296 Q339 309 326 310 L80 314 Q67 314 66 301 Z"/>
+    <g class="tap">
+      <circle class="shade" cx="210" cy="212" r="76"/>
+      <circle class="rim" cx="203" cy="203" r="76"/>
+      <circle class="face" cx="203" cy="203" r="62"/>
+      <path class="shine" d="M155 178 A54 54 0 0 1 203 149"/>
+      <circle class="led" cx="203" cy="164" r="7"/>
+      <path class="check" pathLength="100" d="M170 208 l23 23 l44 -50"/>
+    </g>
+    <circle class="ring" pathLength="100" cx="203" cy="203" r="88"/>
+    <path class="zip" d="M36 92 L368 64"/>
+    <path class="puller" d="M330 62 l16 -1 l5 44 q-9 9 -18 2 z"/>
+  </svg>
+  <p id="status" role="status">Not connected</p>
+  <dl>
+    <div><dt>Battery</dt><dd id="battery">–</dd></div>
+    <div><dt>Firmware</dt><dd id="version">–</dd></div>
+    <div id="news" hidden><dt>New</dt><dd><a href="#update"></a></dd></div>
+  </dl>
+  <button id="connect" class="main">Connect to button</button>
+  <button id="finish" class="main" hidden>Done, restart button</button>
+</header>
+
+<main>
+  <p id="message" role="alert" hidden></p>
+
+  <section id="intro">
+    <h2>How to connect</h2>
+    <ol>
+      <li><b>Press the button 5× quickly.</b> The LED then blinks twice every 3 seconds. Until you are done, it doesn’t control music.</li>
+      <li><b>Click “Connect to button”</b> and choose “PocketTap Wartung”. That is its name in this mode.</li>
+    </ol>
+    <p>A press on the button ends the connection. If nothing happens for 5 minutes, it restarts by itself.</p>
+    <p>Can’t connect? <a href="../help/#browser">Step-by-step help</a></p>
+  </section>
+
+  <section id="old" hidden>
+    <h2>Gestures</h2>
+    <p>This firmware has no settings yet. Install version 0.2.0 or newer below.</p>
+  </section>
+
+  <form id="prefs" hidden>
+    <h2>Gestures</h2>
+    <div class="rows" id="gestures"></div>
+    <p class="note">Fixed: <span id="fixed-off" hidden>4× switches it off and on again, </span>5× starts this maintenance mode, 7× deletes the pairing with the phone.</p>
+
+    <h2>Behaviour</h2>
+    <div class="rows">
+      <div class="row tempo">
+        <label for="gap">Click speed</label>
+        <output id="gap-text" for="gap"></output>
+        <input id="gap" type="range" step="50">
+        <p class="note">How long the button waits for the next click. If double clicks don’t work, make it longer. Play / Pause then responds a little later.</p>
+      </div>
+      <div class="row">
+        <label for="led">LED blinks when a press arrived</label>
+        <input id="led" type="checkbox" role="switch">
+      </div>
+      <div class="row" id="sleep-row" hidden>
+        <label for="sleep">Auto-sleep<small>Switches the radio off when nobody presses for this long. The next press wakes the button and is sent once it is connected.</small></label>
+        <select id="sleep">
+          <option value="0">Never</option>
+          <option value="1">After 1 hour</option>
+          <option value="2">After 2 hours</option>
+          <option value="4">After 4 hours</option>
+          <option value="8">After 8 hours</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="save" type="submit" class="main">Save to button</button>
+      <button id="defaults" type="button">Factory settings</button>
+      <span id="saved" role="status"></span>
+    </div>
+  </form>
+
+  <section id="update" hidden>
+    <h2>Firmware update</h2>
+    <div id="pick">
+      <div id="suggest">
+        <p><b id="suggest-title"></b></p>
+        <p id="suggest-notes"></p>
+        <button id="suggest-start" type="button" class="main">Install update</button>
+      </div>
+      <details id="other">
+        <summary>Another version or your own file</summary>
+        <div class="row">
+          <label for="release">Version from this site</label>
+          <select id="release"></select>
+        </div>
+        <input id="file" type="file" accept=".bin">
+        <label for="file" id="drop">Choose your own file or drop it here</label>
+        <p id="chosen" role="status"></p>
+        <p id="chosen-notes"></p>
+        <p id="chosen-warning" class="warning"></p>
+        <button id="start" type="button" class="main" hidden>Install this version</button>
+      </details>
+    </div>
+    <div id="running" hidden>
+      <progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+      <p><b id="percent"></b> <span id="left"></span></p>
+      <p class="note">Keep the button nearby and this tab open. If the upload stops, the previous firmware simply keeps running.</p>
+    </div>
+  </section>
+
+  <section id="ready" hidden>
+    <h2>Done. The button controls music again</h2>
+    <p>It connects to your phone by itself within the next few seconds. Your saved settings are now in effect.</p>
+    <p>Want to change something else? Press 5× again and click “Connect to button”.</p>
+  </section>
+
+  <section id="done" hidden>
+    <h2 id="done-title" role="status"></h2>
+    <p id="countdown"><b id="seconds" aria-hidden="true"></b> <span id="done-text"></span></p>
+    <p>Without this press the old firmware returns at the next restart, which includes 5× or changing the battery.</p>
+    <p>Nothing happening? Wait a few seconds and press again. <a href="../help/#connected">If that fails, try troubleshooting.</a></p>
+  </section>
+
+  <section id="history">
+    <h2>Battery history</h2>
+    <p id="forecast"><b id="outlook"></b><br><span id="outlook-why"></span></p>
+    <div id="chart">
+      <svg role="img" aria-label="Battery level over time, readable with the arrow keys. All values are also in the log."></svg>
+      <div class="tip" role="status"><b></b><span></span></div>
+    </div>
+    <p class="note">Measured each time you connect to this page. The button derives the percentage from the voltage, so it varies with temperature.</p>
+  </section>
+
+  <details id="log">
+    <summary>Log</summary>
+    <p class="note">Connections, battery level, settings and updates. It stays in this browser and is never sent anywhere.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Time</th><th>Event</th><th>Details</th></tr></thead>
+      <tbody id="log-rows"></tbody>
+    </table></div>
+    <div class="actions">
+      <button id="log-save" type="button">Save as CSV</button>
+      <button id="log-clear" type="button">Delete</button>
+    </div>
+  </details>
+</main>
+
+<footer>
+  <a id="site" href="https://github.com/PhiMaii/pockettap/commits/main/web">Website, local version</a>
+  <a href="../">What is PocketTap?</a>
+  <a href="../help/">Help</a>
+  <a href="https://github.com/PhiMaii/pockettap">Source code on GitHub</a>
+  <a href="https://github.com/PhiMaii/pockettap/issues">Report a problem</a>
+  <a href="../../einstellungen/" lang="de" hreflang="de">Deutsch</a>
+</footer>
+</body>
+</html>

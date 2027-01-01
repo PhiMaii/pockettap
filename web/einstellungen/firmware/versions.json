@@ -2,18 +2,23 @@
   {
     "version": "0.2.0",
     "date": "2027-01-01",
-    "notes": "Einstellungen über diese Webseite. Koppeln: Das Fenster am Handy kommt sofort, danach bestätigst du mit einem Druck."
+    "notes": "Einstellungen über diese Webseite. Koppeln: Das Fenster am Handy kommt sofort, danach bestätigst du mit einem Druck.",
+    "notes_en": "Settings through this website. Pairing: the window on the phone appears at once, then you confirm with a press."
   },
   {
     "version": "0.1.2",
     "date": "2027-01-01",
     "notes": "Koppeln nur mit Knopfdruck, LED blinkt beim Update.",
-    "warning": "Kennt keine Einstellungen, es gelten die Werksgesten. Beim Koppeln musst du drücken, sobald die LED schnell blinkt, noch vor dem Fenster am Handy."
+    "notes_en": "Pairing only with a press of the button, LED blinks during updates.",
+    "warning": "Kennt keine Einstellungen, es gelten die Werksgesten. Beim Koppeln musst du drücken, sobald die LED schnell blinkt, noch vor dem Fenster am Handy.",
+    "warning_en": "Has no settings, the factory gestures apply. When pairing, press as soon as the LED blinks fast, before the window appears on the phone."
   },
   {
     "version": "0.1.1",
     "date": "2027-01-01",
     "notes": "Erste Version mit Funk-Update.",
-    "warning": "Die Kopplung geht verloren: Entferne PocketTap danach am Handy und kopple neu. Koppeln braucht hier keinen Knopfdruck, solange kein Handy gekoppelt ist, kann es also jeder in der Nähe."
+    "notes_en": "First version with wireless updates.",
+    "warning": "Die Kopplung geht verloren: Entferne PocketTap danach am Handy und kopple neu. Koppeln braucht hier keinen Knopfdruck, solange kein Handy gekoppelt ist, kann es also jeder in der Nähe.",
+    "warning_en": "The pairing is lost: afterwards, forget PocketTap on the phone and pair again. Pairing needs no press here while no phone is paired, so anyone nearby can do it."
   }
 ]

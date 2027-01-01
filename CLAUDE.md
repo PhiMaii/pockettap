@@ -84,13 +84,19 @@ a77995d4bc9094c0dbdbd17ddfc1a26a4b4c9a923c107d31838b514113d4e58f  backup.bin  (5
   Update 0.1.2 -> 0.2.0 über die Webseite in Chrome, Geste auf der Webseite geändert und am iPhone wirksam.
   Ebenso der neue Koppelablauf: Fenster am iPhone kommt sofort, Druck bestätigt, ohne Druck wird die Kopplung
   verworfen. Damit ist Phase 4 fertig. Offen ist nur Phase 5 (Alltagstest, Batterieverbrauch).
+- 01.01.2027: 0.3.0 (4x aus/ein, Abfrage der Musik-App) läuft auf dem Knopf. Laut Nutzer klappt Aus- und Einschalten.
+  Spotify bot dabei über den Apple Media Service an: Play, Pause, Play/Pause, vor, zurück, lauter, leiser, vor- und
+  zurückspulen. Liken (Befehl 11) fehlte, also geht "Titel liken" mit Spotify auf diesem Weg nicht.
+- 01.01.2027: 0.4.0 = 0.3.0 ohne die Abfrage der Musik-App, dafür mit Auto-Sleep. In der Simulation getestet, am Gerät
+  noch NICHT, deshalb fehlt sie in `versions.json`. Auf dem Testknopf liegt noch der alte Eintrag `ptap/music` im
+  Flash, er stört nicht.
 - Der getestete Knopf hat FICR.DEVICEID 0x2b20fb18 / 0x5708a4a8. Vor jedem Schreiben prüfen, damit nie versehentlich
   der zweite Knopf beschrieben wird.
 
 ## Ziel v1
 
 Fernbedienung, ohne App am iPhone:
-- 1x Play/Pause, 2x nächster, 3x vorheriger Titel, 5x Wartungsmodus, 7x Kopplung löschen.
+- 1x Play/Pause, 2x nächster, 3x vorheriger Titel, 4x aus/ein (ab 0.3.0), 5x Wartungsmodus, 7x Kopplung löschen.
 - Druck ab 0,8 s: ab Werk ignoriert, Aktion aber einstellbar.
 - Verbindet sich selbst wieder. Ein Druck ohne Verbindung wird ca. 6 s gemerkt und nachgeholt.
 - Batteriestand über den Battery Service.
@@ -120,6 +126,13 @@ am PC in Chrome eine Geste geändert und ein Update eingespielt werden kann.
 - Einstellungen: 8 Bytes, Format in `firmware/src/prefs.h`, im Flash unter `ptap/prefs`, per GATT-Dienst
   `b1f50001-...` nur im Wartungsmodus. Sie gelten nach dem Neustart. Mindestens eine Geste braucht eine Aktion, sonst
   ließe sich kein Update mehr bestätigen. "LED aus" betrifft nur das Blinken nach einem Druck.
+- Aus (4x): nur der Funk ist aus, kein System OFF. So erkennt der Taster weiter ganze Klickfolgen, und der
+  Mehrverbrauch ist laut Datenblatt klein. Andere Gesten bewirken nichts außer 1 s Licht, nur 5x geht weiter. Der
+  Zustand steht nicht im Flash: nach Batteriewechsel oder Absturz ist der Knopf ein. Während eine Kopplung auf ihren
+  Druck wartet, zählt 4x nicht.
+- Auto-Sleep: nach 1 bis 15 h ohne wirksamen Druck geht der Funk aus, ab Werk nie. Stunden in Byte 7, Bits 4-7 der
+  Einstellungen. Ein Druck mit Aktion weckt und wird nachgeholt, eine Geste ohne Aktion nicht. 4x im Schlaf schaltet
+  ein. Ältere Firmware lehnt Werte über 0 ab und nimmt dann Werkseinstellungen.
 - LED blinkt beim Hochladen eines Updates schnell (ab 0.1.2).
 - Verbindung: Intervall 45-60 ms, Latency 29, Timeout 6 s. Werbung erst schnell, dann ca. 1022,5 ms.
 - Taster-Interrupt über `sense-edge-mask`. Im Betrieb kein Logging und keine serielle Schnittstelle.
@@ -183,23 +196,38 @@ Watchdog und Batteriemessung.
 Webseite (`web/`, ohne Abhängigkeiten): `python scripts/web.py`, dann http://localhost:8080 in Chrome. Tests:
 `node --test tests/web/test.mjs` (Datenformate, Ablauf gegen `tests/web/fake-button.js`).
 
+Zwei Sprachen: Die Seiten unter `web/en/` haben denselben Aufbau wie die deutschen, nur andere Texte (`hilfe/` ->
+`en/help/`, `einstellungen/` -> `en/settings/`), und nutzen deren Skripte und Stile. Texte im Code stehen als
+`t("deutsch", "english")` nebeneinander (`web/lang.js`), in `versions.json` als `notes_en` und `warning_en`. Wer eine
+Seite ändert, ändert beide, die Tests vergleichen sie.
+
+`web/hilfe/` ist die Fragenfolge bei Problemen, Inhalt in `steps.js`. Ändert sich das Verhalten des Knopfs (LED, Zeiten,
+Koppeln), dort nachziehen.
+
+`web/sw.js` (Service Worker) macht die Seite offline nutzbar und installierbar: online immer frisch, sonst aus dem
+Speicher. Neue Dateien in `web/` gehören in seine Liste `FILES`, die Tests prüfen das. Auf `localhost` ist er aus
+(`offline.js`), und der eingebaute Browser von Claude Code lässt ihn nicht zu: zum Testen echtes Chrome mit 127.0.0.1.
+
+Nach einem Update zählt die Seite 15 s herunter und fordert dann zum bestätigenden Druck auf. Ob er ankam, kann sie nicht
+sehen, das zeigt nur die LED.
+
 `web/index.html` ist die Landingpage mit virtuellem Knopf (`landing.js`, `music.js`). `gestures.js` folgt den Regeln von
 `firmware/src/gesture.c`: Wer dort Zeiten oder Gesten ändert, zieht sie hier nach. Das Tool liegt in
 `web/einstellungen/`.
 
 Jeder Push auf `main` mit Änderungen in `web/` oder `tests/web/` veröffentlicht `web/` über GitHub Pages
 (`.github/workflows/webseite.yml`). Web Bluetooth braucht dort HTTPS. Die Version im Footer trägt dabei
-`scripts/stamp-web.sh` ein (Anzahl der Commits an `web/`), lokal steht dort "lokale Fassung".
+`scripts/stamp-web.sh` ein (Anzahl der Commits an `web/`), auch in `sw.js`. Lokal steht dort "lokale Fassung".
 
 Nichts auf der Seite darf beim Verbinden, Speichern, Neustart oder Update springen: Plätze fest reservieren statt
 Elemente ein- und auszublenden. Wechselt der Inhalt rechts ganz, blendet `setState()` über.
 
 Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/einstellungen/firmware/` kopieren und in `versions.json` eintragen
-(`version`, `date`, `notes`, optional `warning`). Die Tests prüfen Datei und Nummer. Nur am Gerät getestete Versionen
+(`version`, `date`, `notes`, `notes_en`, optional `warning` und `warning_en`). Die Tests prüfen Datei und Nummer. Nur am Gerät getestete Versionen
 eintragen, denn die Seite schlägt die neueste vor.
 
 Das Protokoll der Seite (`web/einstellungen/log.js`) liegt nur im localStorage des Browsers, höchstens 500 Einträge.
-Der Batterieverlauf (`battery.js`, Zeichnung in `chart.js`) liest daraus die Einträge "Verbunden" mit "Batterie N %".
+Der Batterieverlauf (`battery.js`, Zeichnung in `chart.js`) liest daraus die Einträge "Verbunden" mit "Batterie N %" und "Connected" mit "battery N%".
 Wer diesen Text in `app.js` ändert, muss auch `readings()` anpassen. Ein Anstieg ab 25 Punkten gilt als
 neue Batterie, eine Schätzung gibt es ab 7 Tagen und 10 Punkten Verbrauch.
 

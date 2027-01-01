@@ -1,4 +1,5 @@
 /* Batterieverlauf aus dem Protokoll: rechnen ohne Oberflaeche, testbar auf dem PC. */
+import { LOCALE, t } from "../lang.js";
 
 /*
  * So weit muss der Stand steigen, damit es eine neue Batterie ist. Kleinere Spruenge sind normal:
@@ -9,11 +10,14 @@ const MIN_DAYS = 7;
 const MIN_USED = 10;
 const DAY = 86400000;
 
-/* Aelteste zuerst: { time, percent, fresh }, fresh = erste Messung einer Batterie */
+/*
+ * Aelteste zuerst: { time, percent, fresh }, fresh = erste Messung einer Batterie.
+ * Das Protokoll kann Eintraege beider Sprachen enthalten, siehe note("Verbunden") in app.js.
+ */
 export function readings(entries) {
   const list = [];
   for (const { time, event, details } of entries.toReversed()) {
-    const found = event === "Verbunden" && /Batterie (\d+) %/.exec(details);
+    const found = ["Verbunden", "Connected"].includes(event) && /(?:Batterie|battery) (\d+) ?%/.exec(details);
     if (!found) continue;
     const percent = Number(found[1]);
     list.push({ time, percent, fresh: list.length === 0 || percent - list.at(-1).percent >= NEW_BATTERY });
@@ -37,9 +41,10 @@ export function outlook(list) {
 
 /* Zum Beispiel "Mitte März 2027", mehr als drei Monate voraus nur noch der Monat */
 export function roughDate(date, now = new Date()) {
-  const month = date.toLocaleDateString("de", { month: "long", year: "numeric" });
+  const month = date.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
   if (date - now > 90 * DAY) return month;
-  return `${date.getDate() <= 10 ? "Anfang" : date.getDate() <= 20 ? "Mitte" : "Ende"} ${month}`;
+  const part = date.getDate() <= 10 ? t("Anfang", "early") : date.getDate() <= 20 ? t("Mitte", "mid") : t("Ende", "late");
+  return `${part} ${month}`;
 }
 
 /* Mitternachten vom ersten bis nach dem letzten Tag, hoechstens count + 1 Stueck */

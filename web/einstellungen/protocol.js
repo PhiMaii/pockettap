@@ -1,4 +1,5 @@
 /* Datenformate des Knopfs: Einstellungen, Update-Datei, CBOR. Ohne Bluetooth und ohne Oberflaeche. */
+import { t } from "../lang.js";
 
 export const NAME = "PocketTap Wartung";
 
@@ -16,22 +17,37 @@ export const UUID = {
 /* --- Einstellungen, siehe firmware/src/prefs.h --- */
 
 /* Die Stelle ist die Nummer der Aktion in firmware/src/action.h */
-export const ACTIONS = ["Nichts", "Play / Pause", "Nächster Titel", "Vorheriger Titel", "Lauter", "Leiser", "Stumm"];
+export const ACTIONS = t(["Nichts", "Play / Pause", "Nächster Titel", "Vorheriger Titel", "Lauter", "Leiser", "Stumm"],
+  ["Nothing", "Play / Pause", "Next track", "Previous track", "Volume up", "Volume down", "Mute"]);
 export const CLICK_GAP = { min: 250, max: 600 };
-export const DEFAULT_PREFS = { actions: [1, 2, 3, 0], clickGap: 350, led: true };
+export const DEFAULT_PREFS = { actions: [1, 2, 3, 0], clickGap: 350, led: true, sleep: 0 };
 
-export function encodePrefs({ actions, clickGap, led }) {
+export function encodePrefs({ actions, clickGap, led, sleep }) {
   if (actions.every((a) => a === 0)) {
-    throw new Error("Mindestens eine Geste braucht eine Aktion. Sonst könntest du kein Update mehr bestätigen.");
+    throw new Error(t("Mindestens eine Geste braucht eine Aktion. Sonst könntest du kein Update mehr bestätigen.",
+      "At least one gesture needs an action. Otherwise you could no longer confirm an update."));
   }
-  return Uint8Array.of(1, ...actions, clickGap & 255, clickGap >> 8, led ? 1 : 0);
+  return Uint8Array.of(1, ...actions, clickGap & 255, clickGap >> 8, (sleep << 4) | (led ? 1 : 0));
 }
 
 export function decodePrefs(data) {
   if (data.length !== 8 || data[0] !== 1) {
-    throw new Error("Die Firmware ist neuer als diese Seite. Bitte die Seite aktualisieren.");
+    throw new Error(t("Die Firmware ist neuer als diese Seite. Bitte die Seite aktualisieren.",
+      "The firmware is newer than this page. Please reload the page."));
   }
-  return { actions: [...data.slice(1, 5)], clickGap: data[5] | (data[6] << 8), led: (data[7] & 1) === 1 };
+  return {
+    actions: [...data.slice(1, 5)], clickGap: data[5] | (data[6] << 8),
+    led: (data[7] & 1) === 1, sleep: data[7] >> 4, /* Stunden, 0 = nie */
+  };
+}
+
+/*
+ * Stelle der ersten Geste, mit der sich ein Update auf version bestaetigen laesst.
+ * Kennt diese Firmware die Einstellungen nicht, gelten die ab Werk.
+ */
+export function confirmGesture(prefs, version) {
+  const kept = prefs && compareVersions(version, prefs.sleep ? "0.4.0" : "0.2.0") >= 0;
+  return (kept ? prefs : DEFAULT_PREFS).actions.findIndex((action) => action !== 0);
 }
 
 /* --- Update-Datei: signiertes MCUboot-Image --- */
@@ -42,18 +58,18 @@ const SLOT_SIZE = 0x36000;
 export async function parseImage(data) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   if (data.length < 32 || view.getUint32(0, true) !== 0x96f3b83d) {
-    throw new Error("Das ist keine PocketTap-Update-Datei.");
+    throw new Error(t("Das ist keine PocketTap-Update-Datei.", "This is not a PocketTap update file."));
   }
   const end = view.getUint16(8, true) + view.getUint16(10, true) + view.getUint32(12, true);
-  if (data.length > SLOT_SIZE) throw new Error("Die Update-Datei ist zu groß für den Knopf.");
-  if (data.length < end + 4) throw new Error("Die Update-Datei ist unvollständig.");
+  if (data.length > SLOT_SIZE) throw new Error(t("Die Update-Datei ist zu groß für den Knopf.", "The update file is too big for the button."));
+  if (data.length < end + 4) throw new Error(t("Die Update-Datei ist unvollständig.", "The update file is incomplete."));
   const version = `${data[20]}.${data[21]}.${view.getUint16(22, true)}`;
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data.slice(0, end)));
   const entry = [0x10, 0, 0x20, 0, ...hash];
   for (let at = end; at + entry.length <= data.length; at++) {
     if (entry.every((byte, i) => data[at + i] === byte)) return { data, version, hash };
   }
-  throw new Error("Die Update-Datei ist beschädigt (Prüfsumme).");
+  throw new Error(t("Die Update-Datei ist beschädigt (Prüfsumme).", "The update file is damaged (checksum)."));
 }
 
 export function compareVersions(a, b) {
@@ -100,7 +116,7 @@ export function cborDecode(data) {
   let at = 0;
   const END = Symbol("Ende");
   const take = (n) => {
-    if (at + n > data.length) throw new Error("Antwort des Knopfs ist unvollständig.");
+    if (at + n > data.length) throw new Error(t("Antwort des Knopfs ist unvollständig.", "The button’s reply is incomplete."));
     at += n;
     return data.subarray(at - n, at);
   };
@@ -134,7 +150,7 @@ export function cborDecode(data) {
         return result;
       }
       case 7: return { 20: false, 21: true }[info] ?? null;
-      default: throw new Error("Unbekannte Antwort des Knopfs.");
+      default: throw new Error(t("Unbekannte Antwort des Knopfs.", "Unknown reply from the button."));
     }
   };
   return read();

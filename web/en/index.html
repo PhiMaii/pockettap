@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<meta name="theme-color" content="#3b432f">
+<title>PocketTap: a music button for your jacket pocket</title>
+<meta name="description" content="A small Bluetooth button for your jacket pocket controls the music on your iPhone, no app needed. Try it here.">
+<meta property="og:title" content="PocketTap: a music button for your jacket pocket">
+<meta property="og:description" content="Controls the music on your iPhone, no app needed. Try the button in your browser.">
+<link rel="icon" href="../icon.svg">
+<link rel="apple-touch-icon" href="../icon-full.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="alternate" hreflang="de" href="../">
+<link rel="stylesheet" href="../landing.css">
+<script type="module" src="../offline.js"></script>
+<script type="module" src="../landing.js"></script>
+</head>
+<body>
+
+<div class="jacket">
+  <header>
+    <b>PocketTap</b>
+    <a href="https://github.com/PhiMaii/pockettap">GitHub</a>
+    <a href="../" lang="de" hreflang="de">Deutsch</a>
+    <a class="main" href="settings/">Set up button</a>
+  </header>
+  <div class="zip" aria-hidden="true"></div>
+
+  <section class="hero">
+    <div class="words">
+      <h1>Next song. Your phone stays in your pocket.</h1>
+      <p>PocketTap is a small Bluetooth button for your jacket. It controls the music on your iPhone, no app needed. Go on, press it:</p>
+    </div>
+
+    <div class="try">
+      <button id="tap" type="button" aria-describedby="result">
+        <svg viewBox="16 16 176 176" role="img" aria-label="Press the PocketTap button">
+          <circle class="wave" cx="100" cy="100" r="78"/>
+          <circle class="shade" cx="106" cy="109" r="78"/>
+          <g class="cap">
+            <circle class="rim" cx="100" cy="100" r="78"/>
+            <circle class="face" cx="100" cy="100" r="64"/>
+            <path class="shine" d="M50 74 A56 56 0 0 1 100 44"/>
+            <circle class="led" cx="100" cy="60" r="7"/>
+          </g>
+        </svg>
+      </button>
+      <div class="moves">
+        <p>Or watch a demo:</p>
+        <button type="button" data-gesture="1"><b>1×</b> Play / Pause</button>
+        <button type="button" data-gesture="2"><b>2×</b> Next song</button>
+        <button type="button" data-gesture="3"><b>3×</b> Previous song</button>
+        <button type="button" data-gesture="long"><b>Hold</b> Up to you</button>
+        <button type="button" data-gesture="4"><b>4×</b> Off and on</button>
+      </div>
+      <p id="result" role="status"></p>
+    </div>
+
+    <div class="phone" data-track="0">
+      <div class="screen">
+        <p class="clock" aria-hidden="true"><span id="date"></span><b id="clock"></b></p>
+        <div class="player">
+          <div class="cover">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <g class="art"><rect width="100" height="100" fill="#22304f"/><circle cx="70" cy="28" r="12" fill="#ffe2b0"/><path d="M0 62 Q30 44 55 60 T100 54 V100 H0Z" fill="#3c5a4a"/><path d="M38 100 Q56 82 48 72 T60 58 L64 58 Q60 68 62 76 T66 100Z" fill="#e9d9b8"/></g>
+              <g class="art"><rect width="100" height="100" fill="#3a1d3f"/><circle cx="50" cy="34" r="30" fill="#7a3550"/><circle cx="50" cy="34" r="18" fill="#e0793f"/><circle cx="50" cy="34" r="8" fill="#ffe9b8"/><path d="M48 42h4v58h-4z" fill="#170c1c"/></g>
+              <g class="art"><rect width="100" height="100" fill="#0f3d46"/><rect x="14" y="30" width="72" height="44" rx="8" fill="#f0c23b"/><path d="M21 37h17v17H21zM42 37h17v17H42zM63 37h16v17H63z" fill="#0f3d46"/><circle cx="32" cy="76" r="8" fill="#0a2529"/><circle cx="68" cy="76" r="8" fill="#0a2529"/></g>
+            </svg>
+          </div>
+          <div class="song"><b id="title"></b><span id="artist"></span></div>
+          <div class="time"><div class="track"><i id="position"></i></div><span id="passed"></span><span id="length"></span></div>
+          <svg class="keys" viewBox="0 0 180 40" aria-hidden="true">
+            <path class="prev" d="M50 9 L34 20 L50 31Z M34 9 L18 20 L34 31Z"/>
+            <path class="play" d="M79 6 L105 20 L79 34Z"/>
+            <path class="pause" d="M79 7h7v26h-7z M94 7h7v26h-7z"/>
+            <path class="next" d="M130 9 L146 20 L130 31Z M146 9 L162 20 L146 31Z"/>
+          </svg>
+        </div>
+      </div>
+      <label class="sound"><input id="sound" type="checkbox" role="switch"> With sound</label>
+    </div>
+  </section>
+</div>
+
+<main>
+  <section>
+    <h2>How the real one works</h2>
+    <dl>
+      <div><dt>No app</dt><dd>To the iPhone it is an ordinary remote control. Pair it once and you are done.</dd></div>
+      <div><dt>Finds its way back</dt><dd>After being out of range it reconnects by itself. A press without a connection is remembered for 6 seconds and sent later.</dd></div>
+      <div><dt>Listens only to your phone</dt><dd>A new pairing only counts once someone presses the button itself.</dd></div>
+      <div><dt>Every gesture can be changed</dt><dd>1×, 2×, 3× and hold can also do volume up, volume down or mute. You set this in the browser.</dd></div>
+      <div><dt>Has an off switch</dt><dd>Press 4× and its radio goes silent. Nothing that happens in your pocket has any effect until you press 4× again.</dd></div>
+      <div><dt>Wireless updates</dt><dd>New firmware has to prove itself first. If no press reaches the phone afterwards, the old version returns.</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Already have one?</h2>
+    <p>Press it 5× quickly and open the settings in Chrome or Edge on a PC. There you can change gestures, check the battery and install updates.</p>
+    <p><a class="main" href="settings/">Set up button</a></p>
+    <p>Something not working? <a href="help/">A few questions lead to the solution.</a></p>
+  </section>
+
+  <section>
+    <h2>Build your own</h2>
+    <p>You can’t buy PocketTap. You need a Holyiot-21011, a ready-made Bluetooth button with a case and a CR2032 battery, plus an ST-Link programmer and some patience.</p>
+    <p class="warning"><b>The first installation needs a cable.</b> It is possible to brick the button for good while doing it. Read the instructions first; after that everything is wireless.</p>
+    <p><a href="https://github.com/PhiMaii/pockettap#readme">Instructions (in German) and source code on GitHub</a></p>
+    <p class="note">So far PocketTap has been tested with a single button and one iPhone. It is a private project, not affiliated with Holyiot or Apple. The songs and bands on this page are made up.</p>
+  </section>
+</main>
+
+<footer>
+  <a id="site" href="https://github.com/PhiMaii/pockettap/commits/main/web">Website, local version</a>
+  <a href="help/">Help</a>
+  <a href="https://github.com/PhiMaii/pockettap/issues">Report a problem</a>
+  <a href="../" lang="de" hreflang="de">Deutsch</a>
+</footer>
+</body>
+</html>

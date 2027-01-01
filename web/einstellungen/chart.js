@@ -1,4 +1,5 @@
 /* Zeichnet den Batterieverlauf. Gerechnet wird in battery.js. */
+import { LOCALE, percent, t } from "../lang.js";
 import { dayTicks } from "./battery.js";
 
 const HEIGHT = 200;
@@ -51,16 +52,16 @@ export class BatteryChart {
     const [start, end] = [ticks[0], ticks.at(-1)];
     const right = width - PAD.right;
     const x = (time) => PAD.left + ((time - start) / (end - start)) * (right - PAD.left);
-    const y = (percent) => HEIGHT - PAD.bottom - (percent / 100) * (HEIGHT - PAD.top - PAD.bottom);
+    const y = (level) => HEIGHT - PAD.bottom - (level / 100) * (HEIGHT - PAD.top - PAD.bottom);
     this.#points = list.map((r) => ({ ...r, x: x(r.time), y: y(r.percent) }));
 
     const format = end - start > 300 * 86400000 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" };
     const nodes = LEVELS.flatMap((level) => [
       svg("line", { class: "grid", x1: PAD.left, x2: right, y1: y(level), y2: y(level) }),
-      svg("text", { x: PAD.left - 10, y: y(level) + 5, "text-anchor": "end" }, `${level} %`),
+      svg("text", { x: PAD.left - 10, y: y(level) + 5, "text-anchor": "end" }, percent(level)),
     ]);
-    nodes.push(...ticks.map((t) => svg("text", { x: x(t), y: HEIGHT - 6, "text-anchor": "middle" },
-      t.toLocaleDateString("de", format))));
+    nodes.push(...ticks.map((day) => svg("text", { x: x(day), y: HEIGHT - 6, "text-anchor": "middle" },
+      day.toLocaleDateString(LOCALE, format))));
 
     /* Jede Batterie ist eine eigene Linie */
     const path = this.#points.map((p) => `${p.fresh ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("");
@@ -73,7 +74,7 @@ export class BatteryChart {
     });
     nodes.push(svg("circle", { class: "dot big", r: 7 }));
     const last = this.#points.at(-1);
-    if (last) nodes.push(svg("text", { class: "value", x: last.x + 11, y: last.y + 6 }, `${last.percent} %`));
+    if (last) nodes.push(svg("text", { class: "value", x: last.x + 11, y: last.y + 6 }, percent(last.percent)));
     const plot = this.#box.querySelector("svg");
     plot.setAttribute("height", HEIGHT);
     plot.setAttribute("tabindex", last ? 0 : -1);
@@ -93,9 +94,9 @@ export class BatteryChart {
     const big = this.#box.querySelector(".big");
     big.setAttribute("cx", point.x);
     big.setAttribute("cy", point.y);
-    tip.querySelector("b").textContent = `${point.percent} %`;
-    tip.querySelector("span").textContent = point.time.toLocaleString("de", { dateStyle: "medium", timeStyle: "short" })
-      + (point.fresh && index > 0 ? ", neue Batterie" : "");
+    tip.querySelector("b").textContent = percent(point.percent);
+    tip.querySelector("span").textContent = point.time.toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" })
+      + (point.fresh && index > 0 ? t(", neue Batterie", ", new battery") : "");
     /* neben den Punkt, auf die Seite mit mehr Platz */
     const onLeft = point.x > this.#box.clientWidth / 2;
     tip.style.left = onLeft ? "auto" : `${point.x + 14}px`;

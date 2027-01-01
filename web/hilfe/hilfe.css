@@ -1,0 +1,18 @@
+/* Ergaenzt landing.css */
+header b a { color: inherit; text-decoration: none; padding: 0 !important; }
+#step { display: block; max-width: 760px; min-height: 560px; padding: 24px 0; } /* Platz fuer den laengsten Schritt, sonst springt der Footer */
+#step h2 { margin: 0 0 12px; font-size: clamp(24px, 3.2vw, 32px); outline: none; text-wrap: pretty; }
+#step ul, #step ol { margin: 24px 0; padding: 0; }
+.answers { list-style: none; border-top: 1px solid var(--line); }
+.answers a {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 10px 4px;
+  border-bottom: 1px solid var(--line); color: inherit; font-weight: 600; text-decoration: none;
+}
+.answers a::after { content: ""; flex: 0 0 9px; height: 9px; border: solid var(--accent); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
+.answers a:hover { color: var(--accent); }
+#step .todo { padding-left: 1.5em; }
+.todo li { margin-bottom: 14px; padding-left: 6px; }
+.todo li::marker { font-weight: 700; color: var(--accent); }
+.ways { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.ways a { padding: 10px 0; }
+@media (max-width: 860px) { #step { min-height: 640px; padding: 8px 0; } }

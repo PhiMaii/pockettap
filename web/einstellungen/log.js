@@ -1,7 +1,12 @@
 /* Protokoll im Speicher dieses Browsers. Es wird nirgendwohin gesendet. */
 
+import { t } from "../lang.js";
+
 const KEY = "pockettap-log";
 const LIMIT = 500;
+
+/* Deutsches Excel trennt mit Semikolon, englisches mit Komma */
+const SEPARATOR = t(";", ",");
 
 const two = (n) => String(n).padStart(2, "0");
 
@@ -13,7 +18,7 @@ export function formatTime(t) {
 function csvField(text) {
   /* Excel wuerde solche Felder als Formel ausfuehren */
   const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return /[;"\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  return /["\r\n]/.test(safe) || safe.includes(SEPARATOR) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export class Log {
@@ -41,7 +46,8 @@ export class Log {
 
   toCsv() {
     const rows = this.entries.toReversed().map((e) => [formatTime(e.time), e.event, e.details]);
-    return `\ufeff${[["Zeit", "Ereignis", "Einzelheiten"], ...rows].map((row) => row.map(csvField).join(";")).join("\r\n")}\r\n`;
+    const head = t(["Zeit", "Ereignis", "Einzelheiten"], ["Time", "Event", "Details"]);
+    return `\ufeff${[head, ...rows].map((row) => row.map(csvField).join(SEPARATOR)).join("\r\n")}\r\n`;
   }
 
   #save() {

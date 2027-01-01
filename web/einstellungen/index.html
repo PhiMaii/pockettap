@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<meta name="theme-color" content="#3b432f">
 <title>PocketTap Einstellungen</title>
 <link rel="icon" href="../icon.svg">
+<link rel="apple-touch-icon" href="../icon-full.png">
+<link rel="manifest" href="../app.webmanifest">
+<link rel="alternate" hreflang="en" href="../en/settings/">
 <link rel="stylesheet" href="style.css">
+<script type="module" src="../offline.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body data-state="off">
@@ -49,6 +54,7 @@
       <li><b>Klicke auf „Mit Knopf verbinden“</b> und wähle „PocketTap Wartung“ aus.</li>
     </ol>
     <p>Ein Druck auf den Knopf beendet die Verbindung wieder. Passiert 5 Minuten nichts, startet er von selbst neu.</p>
+    <p>Klappt das Verbinden nicht? <a href="../hilfe/#browser">Hilfe Schritt für Schritt</a></p>
   </section>
 
   <section id="old" hidden>
@@ -59,7 +65,7 @@
   <form id="prefs" hidden>
     <h2>Gesten</h2>
     <div class="rows" id="gestures"></div>
-    <p class="note">Fest vergeben: 5× startet diesen Wartungsmodus, 7× löscht die Kopplung mit dem Handy.</p>
+    <p class="note">Fest vergeben: <span id="fixed-off" hidden>4× schaltet ihn aus und wieder ein, </span>5× startet diesen Wartungsmodus, 7× löscht die Kopplung mit dem Handy.</p>
 
     <h2>Verhalten</h2>
     <div class="rows">
@@ -72,6 +78,16 @@
       <div class="row">
         <label for="led">LED blinkt, wenn ein Druck ankam</label>
         <input id="led" type="checkbox" role="switch">
+      </div>
+      <div class="row" id="sleep-row" hidden>
+        <label for="sleep">Auto-Sleep<small>Schaltet den Funk ab, wenn so lange niemand drückt. Der nächste Druck weckt den Knopf und wird nachgeholt.</small></label>
+        <select id="sleep">
+          <option value="0">Nie</option>
+          <option value="1">Nach 1 Stunde</option>
+          <option value="2">Nach 2 Stunden</option>
+          <option value="4">Nach 4 Stunden</option>
+          <option value="8">Nach 8 Stunden</option>
+        </select>
       </div>
     </div>
 
@@ -118,12 +134,10 @@
   </section>
 
   <section id="done" hidden>
-    <h2>Hochgeladen. Jetzt bestätigen</h2>
-    <ol>
-      <li><b>Warte etwa 15 Sekunden,</b> bis das Handy wieder verbunden ist.</li>
-      <li><b>Spiele Musik ab und drücke eine Geste, die etwas bewirkt,</b> ab Werk also 1×.</li>
-    </ol>
-    <p>Erst dann bleibt die neue Firmware. Ohne diesen Druck kommt beim nächsten Neustart die alte zurück, also auch nach 5× oder einem Batteriewechsel.</p>
+    <h2 id="done-title" role="status"></h2>
+    <p id="countdown"><b id="seconds" aria-hidden="true"></b> <span id="done-text"></span></p>
+    <p>Ohne diesen Druck kommt beim nächsten Neustart die alte Firmware zurück, also auch nach 5× oder einem Batteriewechsel.</p>
+    <p>Nichts passiert? Warte ein paar Sekunden und drücke noch einmal. <a href="../hilfe/#connected">Sonst hilft die Fehlersuche.</a></p>
   </section>
 
   <section id="history">
@@ -153,8 +167,10 @@
 <footer>
   <a id="site" href="https://github.com/PhiMaii/pockettap/commits/main/web">Webseite, lokale Fassung</a>
   <a href="../">Was ist PocketTap?</a>
+  <a href="../hilfe/">Hilfe</a>
   <a href="https://github.com/PhiMaii/pockettap">Quellcode auf GitHub</a>
   <a href="https://github.com/PhiMaii/pockettap/issues">Problem melden</a>
+  <a href="../en/settings/" lang="en" hreflang="en">English</a>
 </footer>
 </body>
 </html>

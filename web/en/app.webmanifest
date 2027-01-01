@@ -1,0 +1,16 @@
+{
+  "name": "PocketTap",
+  "short_name": "PocketTap",
+  "description": "Set up and update the music button",
+  "lang": "en",
+  "start_url": "settings/",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#49523b",
+  "theme_color": "#3b432f",
+  "icons": [
+    { "src": "../icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../icon-full.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

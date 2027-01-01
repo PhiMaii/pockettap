@@ -1,14 +1,18 @@
 /* Aufruf: node --test tests/web/test.mjs */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { dayTicks, outlook, readings, roughDate } from "../../web/einstellungen/battery.js";
 import { Button } from "../../web/einstellungen/button.js";
-import { cborDecode, cborEncode, compareVersions, decodePrefs, DEFAULT_PREFS, encodePrefs, parseImage }
+import { cborDecode, cborEncode, compareVersions, confirmGesture, decodePrefs, DEFAULT_PREFS, encodePrefs, parseImage }
   from "../../web/einstellungen/protocol.js";
 import { Log } from "../../web/einstellungen/log.js";
 import { Gestures } from "../../web/gestures.js";
+import { STEPS } from "../../web/hilfe/steps.js";
 import { fetchImage, loadReleases, suggestion } from "../../web/einstellungen/releases.js";
 import { FakeButton, makeImage } from "./fake-button.js";
 
@@ -35,11 +39,23 @@ test("CBOR: auch Felder ohne Laengenangabe lesen, wie sie der Knopf schickt", ()
 
 test("Einstellungen: gleiche Bytes wie in der Firmware", () => {
   assert.equal(hex(encodePrefs(DEFAULT_PREFS)), "01010203005e0101");
-  const changed = { actions: [4, 5, 0, 6], clickGap: 600, led: false };
-  assert.equal(hex(encodePrefs(changed)), "0104050006580200");
-  assert.deepEqual(decodePrefs(bytes("0104050006580200")), changed);
+  const changed = { actions: [4, 5, 0, 6], clickGap: 600, led: false, sleep: 8 };
+  assert.equal(hex(encodePrefs(changed)), "0104050006580280");
+  assert.deepEqual(decodePrefs(bytes("0104050006580280")), changed);
   assert.throws(() => decodePrefs(bytes("0204050006580200")), /neuer/);
   assert.throws(() => encodePrefs({ ...changed, actions: [0, 0, 0, 0] }), /Aktion/);
+});
+
+test("Nach dem Update: die erste Geste, die in der neuen Firmware etwas bewirkt", () => {
+  const prefs = (actions, sleep = 0) => ({ ...DEFAULT_PREFS, actions, sleep });
+  assert.equal(confirmGesture(DEFAULT_PREFS, "0.4.0"), 0);
+  assert.equal(confirmGesture(prefs([0, 0, 3, 1]), "0.4.0"), 2);
+  assert.equal(confirmGesture(prefs([0, 0, 0, 6]), "0.4.0"), 3);
+  /* Wo die Einstellungen nicht gelten, gilt ab Werk 1x */
+  assert.equal(confirmGesture(null, "0.2.0"), 0, "bisher keine Einstellungen");
+  assert.equal(confirmGesture(prefs([0, 2, 0, 0]), "0.1.2"), 0, "neue Firmware kennt keine");
+  assert.equal(confirmGesture(prefs([0, 2, 0, 0], 4), "0.3.0"), 0, "neue Firmware lehnt Auto-Sleep ab");
+  assert.equal(confirmGesture(prefs([0, 2, 0, 0]), "0.3.0"), 1);
 });
 
 test("Versionen vergleichen", () => {
@@ -75,8 +91,8 @@ test("Firmware ohne Einstellungen: nur Update moeglich", async () => {
 
 test("Einstellungen speichern und im Knopf nachlesen", async () => {
   const { fake, button } = await connect();
-  await button.savePrefs({ actions: [1, 2, 3, 6], clickGap: 450, led: false });
-  assert.equal(hex(fake.prefs), "0101020306c20100");
+  await button.savePrefs({ actions: [1, 2, 3, 6], clickGap: 450, led: false, sleep: 2 });
+  assert.equal(hex(fake.prefs), "0101020306c20120");
   assert.equal(button.prefs.clickGap, 450);
 });
 
@@ -145,6 +161,10 @@ test("Versionsliste: jede Datei ist da, heil und hat die angegebene Nummer", asy
     assert.equal((await fetchImage(release, fromDisk)).version, release.version);
     assert.match(release.date, /^\d{4}-\d\d-\d\d$/);
     assert.ok(release.notes);
+  }
+  for (const raw of JSON.parse(await webFile("firmware/versions.json"))) {
+    assert.ok(raw.notes_en, "englische Beschreibung fehlt");
+    assert.equal(Boolean(raw.warning), Boolean(raw.warning_en));
   }
   const files = (await readdir(new URL("../../web/einstellungen/firmware/", import.meta.url))).filter((f) => f.endsWith(".bin"));
   assert.equal(files.length, releases.length, "Datei ohne Eintrag in versions.json");
@@ -332,4 +352,143 @@ test("Virtueller Knopf: abgebrochener Druck zaehlt nicht", () => {
     gestures.cancel();
     gestures.up();
   }), []);
+});
+
+/* --- Hilfe --- */
+
+test("Hilfe: jede Antwort fuehrt weiter, alles ist erreichbar, und nach hoechstens 5 Fragen kommt eine Loesung", () => {
+  const seen = new Set();
+  const walk = (name, path) => {
+    assert.ok(STEPS[name], `"${name}" fehlt, verlinkt von ${path.at(-1)}`);
+    assert.ok(!path.includes(name), `im Kreis: ${[...path, name].join(" > ")}`);
+    assert.ok(path.length <= 5, `zu lang: ${[...path, name].join(" > ")}`);
+    seen.add(name);
+    const { title, answers, todo } = STEPS[name];
+    assert.ok(title && Boolean(answers) !== Boolean(todo), `"${name}" ist weder Frage noch Loesung`);
+    if (answers) assert.ok(answers.length >= 2);
+    for (const [text, next] of answers ?? []) {
+      assert.ok(text);
+      walk(next, [...path, name]);
+    }
+  };
+  walk("start", []);
+  walk("rest", []);
+  assert.deepEqual(Object.keys(STEPS).filter((name) => !seen.has(name)), []);
+});
+
+/* --- Zwei Sprachen --- */
+
+const site = new URL("../../web/", import.meta.url);
+const page = (path) => readFile(new URL(path, site), "utf8");
+const PAGES = [["index.html", "en/index.html"], ["einstellungen/index.html", "en/settings/index.html"], ["hilfe/index.html", "en/help/index.html"]];
+
+test("Englische Seiten: gleicher Aufbau wie die deutschen, kein deutscher Text, alle Links gueltig", async () => {
+  /* Elemente mit allem ausser Texten und Adressen */
+  const structure = (html) => [...html.matchAll(/<(\/?[a-z][\w-]*)([^>]*)>/gi)].map(([, tag, attributes]) =>
+    tag + attributes.replace(/\s(?:href|src|content|lang|hreflang|aria-label)="[^"]*"/g, ""));
+  for (const [de, en] of PAGES) {
+    const [german, english] = [await page(de), await page(en)];
+    assert.match(german, /<html lang="de">/);
+    assert.match(english, /<html lang="en">/);
+    assert.deepEqual(structure(english), structure(german), en);
+    const text = english.replace(/<[^>]+>/g, " ").replace("Deutsch", "");
+    assert.doesNotMatch(text, /[äöüßÄÖÜ„]|\b(der|die|das|und|nicht|Knopf)\b/, en);
+    for (const [path, html] of [[de, german], [en, english]]) {
+      for (const [, link] of html.matchAll(/(?:href|src)="(?!https?:|#)([^"#]+)/g)) {
+        const target = new URL(link, new URL(path, site));
+        await readFile(target.href.endsWith("/") ? new URL("index.html", target) : target);
+      }
+    }
+  }
+});
+
+test("Englische Texte im Code", () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL("english.mjs", import.meta.url))], { stdio: "pipe" });
+});
+
+/* --- Offline und als App --- */
+
+const allFiles = async () => (await readdir(site, { recursive: true, withFileTypes: true })).filter((f) => f.isFile())
+  .map((f) => path.relative(fileURLToPath(site), path.join(f.parentPath ?? f.path, f.name)).replaceAll("\\", "/"));
+
+test("Offline: der Speicher kennt jede Datei der Webseite", async () => {
+  const files = (await allFiles()).filter((f) => f !== "sw.js" && !f.endsWith(".bin")).map((f) => f.replace(/index\.html$/, "")).sort();
+  assert.deepEqual([...worker(await page("sw.js")).FILES].sort(), files);
+});
+
+test("Offline: online immer frisch, ohne Netz aus dem Speicher, neueste Firmware inklusive", async () => {
+  const online = { on: true };
+  const sw = worker(await page("sw.js"), async (request) => {
+    if (!online.on) throw new TypeError("Failed to fetch");
+    const url = typeof request === "string" ? request : request.url;
+    if (url.endsWith("versions.json")) return new Response('[{"version":"0.9.0"},{"version":"0.10.0"},{"version":"0.2.0"}]');
+    return new Response(`frisch ${url}`);
+  });
+  await sw.send("install");
+  const stored = [...sw.store.values()].flatMap((cache) => [...cache.keys()]);
+  assert.deepEqual(stored.filter((url) => url.endsWith(".bin")), ["https://site.test/einstellungen/firmware/pockettap-0.10.0.bin"]);
+
+  sw.store.set("alt", new Map());
+  await sw.send("activate");
+  assert.equal(sw.store.size, 1, "alte Fassung geloescht");
+
+  const text = async (address, options) => (await sw.send("fetch", new Request(`https://site.test/${address}`, options))).text();
+  sw.store.values().next().value.set("https://site.test/landing.js", new Response("alt"));
+  assert.match(await text("landing.js"), /^frisch/);
+  online.on = false;
+  assert.match(await text("landing.js"), /^frisch/, "beim letzten Laden erneuert");
+  assert.match(await text("einstellungen/?a=1"), /einstellungen/);
+  await assert.rejects(text("gibtsnicht"), /Failed to fetch/);
+  assert.equal(await sw.send("fetch", new Request("https://anderswo.test/")), undefined, "fremde Seiten gehen ihn nichts an");
+  assert.equal(await sw.send("fetch", new Request("https://site.test/", { method: "POST" })), undefined);
+});
+
+/* Fuehrt sw.js in einer nachgebauten Umgebung aus */
+function worker(source, fetch) {
+  const store = new Map();
+  const handlers = {};
+  const key = (request) => new URL(typeof request === "string" ? request : request.url, "https://site.test/").href;
+  const wrap = (map) => ({
+    put: async (request, response) => { map.set(key(request), response); },
+    match: async (request, options) => {
+      const plain = (url) => (options?.ignoreSearch ? url.split("?")[0] : url);
+      const hit = [...map].find(([url]) => plain(url) === plain(key(request)));
+      return hit?.[1].clone();
+    },
+  });
+  const caches = {
+    open: async (name) => {
+      if (!store.has(name)) store.set(name, new Map());
+      return wrap(store.get(name));
+    },
+    keys: async () => [...store.keys()],
+    delete: async (name) => store.delete(name),
+  };
+  const self = {
+    registration: { scope: "https://site.test/" }, location: new URL("https://site.test/sw.js"),
+    skipWaiting: async () => {}, clients: { claim: async () => {} },
+    addEventListener: (type, call) => { handlers[type] = call; },
+  };
+  const FILES = new Function("self", "caches", "fetch", `${source}\nreturn FILES;`)(self, caches, fetch);
+  const send = async (type, request) => {
+    let result;
+    handlers[type]({ request, waitUntil: (p) => { result = p; }, respondWith: (p) => { result = p; } });
+    return result;
+  };
+  return { FILES, store, send };
+}
+
+test("Als App: beide Beschreibungen sind gueltig und die Symbole haben die angegebene Groesse", async () => {
+  for (const file of ["app.webmanifest", "en/app.webmanifest"]) {
+    const manifest = JSON.parse(await page(file));
+    const at = (link) => new URL(link, new URL(file, site));
+    await readFile(new URL("index.html", at(manifest.start_url)));
+    assert.equal(at(manifest.scope).href, site.href);
+    assert.equal(manifest.display, "standalone");
+    assert.ok(manifest.icons.some((i) => i.purpose === "maskable"));
+    for (const { src, sizes } of manifest.icons) {
+      const png = await readFile(at(src));
+      assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+    }
+  }
 });
