@@ -23,7 +23,9 @@
       <circle class="face" cx="203" cy="203" r="62"/>
       <path class="shine" d="M155 178 A54 54 0 0 1 203 149"/>
       <circle class="led" cx="203" cy="164" r="7"/>
+      <path class="check" pathLength="100" d="M170 208 l23 23 l44 -50"/>
     </g>
+    <circle class="ring" pathLength="100" cx="203" cy="203" r="88"/>
     <path class="zip" d="M36 92 L368 64"/>
     <path class="puller" d="M330 62 l16 -1 l5 44 q-9 9 -18 2 z"/>
   </svg>
@@ -32,6 +34,7 @@
     <div><dt>Batterie</dt><dd id="battery"></dd></div>
     <div><dt>Firmware</dt><dd id="version"></dd></div>
   </dl>
+  <a id="news" href="#update" hidden></a>
   <button id="connect" class="main">Mit Knopf verbinden</button>
   <button id="finish" class="main" hidden>Fertig, Knopf neu starten</button>
 </header>
@@ -82,16 +85,36 @@
   <section id="update" hidden>
     <h2>Firmware-Update</h2>
     <div id="pick">
-      <input id="file" type="file" accept=".bin">
-      <label for="file" id="drop">Update-Datei auswählen oder hierher ziehen</label>
-      <p id="file-info"></p>
-      <button id="start" type="button" class="main" hidden>Update einspielen</button>
+      <div id="suggest">
+        <p><b id="suggest-title"></b></p>
+        <p id="suggest-notes"></p>
+        <button id="suggest-start" type="button" class="main">Update einspielen</button>
+      </div>
+      <details id="other">
+        <summary>Andere Version oder eigene Datei</summary>
+        <div class="row">
+          <label for="release">Version von dieser Seite</label>
+          <select id="release"></select>
+        </div>
+        <input id="file" type="file" accept=".bin">
+        <label for="file" id="drop">Eigene Datei auswählen oder hierher ziehen</label>
+        <p id="chosen" role="status"></p>
+        <p id="chosen-notes"></p>
+        <p id="chosen-warning" class="warning"></p>
+        <button id="start" type="button" class="main" hidden>Diese Version einspielen</button>
+      </details>
     </div>
     <div id="running" hidden>
       <progress id="bar" max="100" value="0" aria-label="Fortschritt"></progress>
       <p><b id="percent"></b> <span id="left"></span></p>
       <p class="note">Lass den Knopf in der Nähe und diesen Tab offen. Bricht es ab, läuft die bisherige Firmware einfach weiter.</p>
     </div>
+  </section>
+
+  <section id="ready" hidden>
+    <h2>Fertig. Der Knopf steuert wieder Musik</h2>
+    <p>Er verbindet sich in den nächsten Sekunden von selbst mit deinem Handy. Deine gespeicherten Einstellungen gelten ab jetzt.</p>
+    <p>Willst du noch etwas ändern? Drücke wieder 5× und klicke auf „Mit Knopf verbinden“.</p>
   </section>
 
   <section id="done" hidden>
@@ -102,6 +125,19 @@
     </ol>
     <p>Erst dann bleibt die neue Firmware. Ohne diesen Druck kommt beim nächsten Neustart die alte zurück, also auch nach 5× oder einem Batteriewechsel.</p>
   </section>
+
+  <details id="log">
+    <summary>Protokoll</summary>
+    <p class="note">Verbindungen, Batteriestand, Einstellungen und Updates. Es liegt nur in diesem Browser und wird nirgendwohin gesendet.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Zeit</th><th>Ereignis</th><th>Einzelheiten</th></tr></thead>
+      <tbody id="log-rows"></tbody>
+    </table></div>
+    <div class="actions">
+      <button id="log-save" type="button">Als CSV speichern</button>
+      <button id="log-clear" type="button">Löschen</button>
+    </div>
+  </details>
 </main>
 </body>
 </html>

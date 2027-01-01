@@ -1,10 +1,13 @@
 /* Aufruf: node --test tests/web/test.mjs */
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { Button } from "../../web/button.js";
 import { cborDecode, cborEncode, compareVersions, decodePrefs, DEFAULT_PREFS, encodePrefs, parseImage }
   from "../../web/protocol.js";
+import { Log } from "../../web/log.js";
+import { fetchImage, loadReleases, suggestion } from "../../web/releases.js";
 import { FakeButton, makeImage } from "./fake-button.js";
 
 const hex = (bytes) => Buffer.from(bytes).toString("hex");
@@ -118,4 +121,94 @@ test("Neustart: der Knopf ist weg, bevor seine Antwort ankommt. Das ist kein Feh
   const other = await connect();
   other.button.disconnect();
   await assert.rejects(other.button.restart(), /Verbindung/, "ohne Verbindung kann kein Neustart klappen");
+});
+
+/* --- Versionen zum Herunterladen --- */
+
+const webFile = (path) => readFile(new URL(`../../web/${path}`, import.meta.url));
+/* Ersatz fuer fetch(), liest aus web/ */
+const fromDisk = async (path) => {
+  try {
+    const data = await webFile(path);
+    return { ok: true, json: async () => JSON.parse(data), arrayBuffer: async () => Uint8Array.from(data).buffer };
+  } catch {
+    return { ok: false, status: 404 };
+  }
+};
+
+test("Versionsliste: jede Datei ist da, heil und hat die angegebene Nummer", async () => {
+  const releases = await loadReleases(fromDisk);
+  assert.ok(releases.length > 0);
+  for (const release of releases) {
+    assert.equal((await fetchImage(release, fromDisk)).version, release.version);
+    assert.match(release.date, /^\d{4}-\d\d-\d\d$/);
+    assert.ok(release.notes);
+  }
+  const files = (await readdir(new URL("../../web/firmware/", import.meta.url))).filter((f) => f.endsWith(".bin"));
+  assert.equal(files.length, releases.length, "Datei ohne Eintrag in versions.json");
+});
+
+test("Versionsliste: neueste zuerst, auch wenn sie durcheinander steht", async () => {
+  const list = ["0.1.9", "0.10.0", "0.2.0"].map((version) => ({ version }));
+  const releases = await loadReleases(async () => ({ ok: true, json: async () => list }));
+  assert.deepEqual(releases.map((r) => r.version), ["0.10.0", "0.2.0", "0.1.9"]);
+});
+
+test("Vorschlag nur, wenn es wirklich eine neuere Version gibt", () => {
+  const releases = [{ version: "0.3.0" }, { version: "0.2.0" }];
+  assert.equal(suggestion(releases, "0.2.0").version, "0.3.0");
+  assert.equal(suggestion(releases, "0.1.0").version, "0.3.0");
+  assert.equal(suggestion(releases, "0.3.0"), null);
+  assert.equal(suggestion(releases, "0.4.0"), null, "eigener, neuerer Bau");
+  assert.equal(suggestion([], "0.2.0"), null);
+});
+
+test("Herunterladen: fehlende oder falsche Datei wird abgelehnt", async () => {
+  await assert.rejects(loadReleases(async () => ({ ok: false, status: 404 })), /Versionsliste/);
+  await assert.rejects(fetchImage({ version: "9.9.9" }, fromDisk), /herunterladen/);
+  const wrong = async () => ({ ok: true, arrayBuffer: async () => (await makeImage([0, 3, 0])).buffer });
+  await assert.rejects(fetchImage({ version: "0.4.0" }, wrong), /0\.3\.0/);
+});
+
+/* --- Protokoll --- */
+
+const memory = (start = {}) => {
+  const data = { ...start };
+  return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
+};
+
+test("Protokoll: bleibt ueber einen Neustart der Seite erhalten, neuestes zuerst", () => {
+  const storage = memory();
+  const log = new Log(storage);
+  log.add("Verbunden", "Firmware 0.2.0", new Date(2027, 0, 2, 9, 5));
+  log.add("Getrennt", "", new Date(2027, 0, 2, 9, 6));
+  const again = new Log(storage);
+  assert.deepEqual(again.entries.map((e) => e.event), ["Getrennt", "Verbunden"]);
+  assert.equal(again.entries[1].time.getTime(), new Date(2027, 0, 2, 9, 5).getTime());
+  again.clear();
+  assert.equal(new Log(storage).entries.length, 0);
+});
+
+test("Protokoll: alte Eintraege fallen heraus", () => {
+  const log = new Log(memory());
+  for (let i = 0; i < 520; i++) log.add("Test", String(i));
+  assert.equal(log.entries.length, 500);
+  assert.equal(log.entries[0].details, "519");
+});
+
+test("Protokoll: kaputter oder gesperrter Speicher legt die Seite nicht lahm", () => {
+  assert.equal(new Log(memory({ "pockettap-log": "{kaputt" })).entries.length, 0);
+  assert.equal(new Log(memory({ "pockettap-log": "{}" })).entries.length, 0);
+  const blocked = { getItem() { throw new Error("gesperrt"); }, setItem() { throw new Error("gesperrt"); } };
+  const log = new Log(blocked);
+  log.add("Verbunden", "");
+  assert.equal(log.entries.length, 1);
+});
+
+test("Protokoll als CSV: fuer deutsches Excel, Sonderzeichen sicher", () => {
+  const log = new Log(memory());
+  log.add("Update", 'a;"b"\nc', new Date(2027, 0, 2, 9, 5, 7));
+  log.add("Datei", "=1+1", new Date(2027, 0, 2, 9, 6, 0));
+  assert.equal(log.toCsv(), '\ufeffZeit;Ereignis;Einzelheiten\r\n2027-01-02 09:05:07;Update;"a;""b""\nc"\r\n'
+    + "2027-01-02 09:06:00;Datei;'=1+1\r\n");
 });

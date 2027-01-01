@@ -1,0 +1,19 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "2027-01-01",
+    "notes": "Einstellungen über diese Webseite. Koppeln: Das Fenster am Handy kommt sofort, danach bestätigst du mit einem Druck."
+  },
+  {
+    "version": "0.1.2",
+    "date": "2027-01-01",
+    "notes": "Koppeln nur mit Knopfdruck, LED blinkt beim Update.",
+    "warning": "Kennt keine Einstellungen, es gelten die Werksgesten. Beim Koppeln musst du drücken, sobald die LED schnell blinkt, noch vor dem Fenster am Handy."
+  },
+  {
+    "version": "0.1.1",
+    "date": "2027-01-01",
+    "notes": "Erste Version mit Funk-Update.",
+    "warning": "Die Kopplung geht verloren: Entferne PocketTap danach am Handy und kopple neu. Koppeln braucht hier keinen Knopfdruck, solange kein Handy gekoppelt ist, kann es also jeder in der Nähe."
+  }
+]

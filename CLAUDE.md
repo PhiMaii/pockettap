@@ -95,7 +95,7 @@ Fernbedienung, ohne App am iPhone:
 - Verbindet sich selbst wieder. Ein Druck ohne Verbindung wird ca. 6 s gemerkt und nachgeholt.
 - Batteriestand über den Battery Service.
 
-Webseite (statisch, Web Bluetooth, Chrome am PC; iPhone über Bluefy nur als Bonus; vorerst localhost):
+Webseite (statisch, Web Bluetooth, Chrome am PC; iPhone über Bluefy nur als Bonus; https://pockettap.phimai.net):
 - Einstellungen: Aktion je Geste (Play/Pause, vor, zurück, lauter, leiser, stumm, nichts), Klick-Tempo, LED an/aus.
 - Anzeige: Batterie und Firmware-Version.
 - Firmware-Update: Datei wählen, hochladen, Fortschritt, Neustart.
@@ -182,6 +182,15 @@ Watchdog und Batteriemessung.
 
 Webseite (`web/`, ohne Abhängigkeiten): `python scripts/web.py`, dann http://localhost:8080 in Chrome. Tests:
 `node --test tests/web/test.mjs` (Datenformate, Ablauf gegen `tests/web/fake-button.js`).
+
+Jeder Push auf `main` mit Änderungen in `web/` oder `tests/web/` veröffentlicht `web/` über GitHub Pages
+(`.github/workflows/webseite.yml`). Web Bluetooth braucht dort HTTPS.
+
+Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/firmware/` kopieren und in `versions.json` eintragen
+(`version`, `date`, `notes`, optional `warning`). Die Tests prüfen Datei und Nummer. Nur am Gerät getestete Versionen
+eintragen, denn die Seite schlägt die neueste vor.
+
+Das Protokoll der Seite (`web/log.js`) liegt nur im localStorage des Browsers, höchstens 500 Einträge.
 
 Funk-Update vom PC (Windows): `tools/update/.venv/Scripts/python tools/update/ptap.py status` bzw. `update DATEI`,
 Knopf vorher mit 5x in den Wartungsmodus. Tests: `test_ptap.py DATEI`. Update-Dateien liegen in `build/update/`.

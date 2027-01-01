@@ -5,6 +5,7 @@
   --cloth-deep: #3b432f;
   --cloth-light: #66714f;
   --lining: #ff6a13;
+  --accent-strong: #d94f00;
   --on-cloth: #f6f4ec;
   --bg: light-dark(#ffffff, #191b16);
   --ink: light-dark(#1b1d17, #efeee7);
@@ -45,6 +46,24 @@ h1 { margin: 0; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em; }
 [data-state="busy"] .led { animation: fast 0.2s infinite; }
 @keyframes twice { 0%, 4% { fill: var(--lining); } 5%, 10% { fill: #c9c5b8; } 11%, 15% { fill: var(--lining); } 16%, 100% { fill: #c9c5b8; } }
 @keyframes fast { 0%, 40% { fill: var(--lining); } 41%, 100% { fill: #c9c5b8; } }
+
+/* Ring um den Knopf: dreht sich beim Warten, fuellt sich beim Update, ist voll, wenn etwas geklappt hat */
+.ring {
+  fill: none; stroke: var(--lining); stroke-width: 8; stroke-linecap: round; opacity: 0;
+  stroke-dasharray: 25 100; transform: rotate(-90deg); transform-origin: 203px 203px;
+}
+[data-state="connecting"] .ring, [data-state="saving"] .ring, [data-state="restarting"] .ring { opacity: 1; animation: spin 1s linear infinite; }
+[data-state="busy"] .ring { opacity: 1; stroke-dasharray: var(--share, 0) 100; }
+.check { fill: none; stroke: var(--accent-strong); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; opacity: 0; }
+[data-ok] .check { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.35s 0.15s ease-out; }
+[data-ok] .ring { opacity: 1; stroke-dasharray: 100 0; animation: none; transition: stroke-dasharray 0.3s ease-out; }
+[data-ok] .led { visibility: hidden; }
+/* Nach dem Update fehlt noch der Druck: das Bild macht ihn vor */
+.tap { transform-origin: 203px 203px; }
+[data-state="done"] .tap { animation: press 2s infinite; }
+@keyframes spin { to { transform: rotate(270deg); } }
+@keyframes press { 0%, 55%, 85%, 100% { transform: scale(1); } 70% { transform: scale(0.88); } }
+
 #status { margin: 0; font-size: 21px; font-weight: 600; }
 dl { margin: 0; display: flex; gap: 32px; }
 dt { font-size: 15px; opacity: 0.85; }
@@ -75,6 +94,10 @@ button { padding: 0 18px; color: var(--ink); background: none; border: 1px solid
 button.main { background: var(--lining); border-color: var(--lining); color: #1b1206; font-weight: 600; }
 header button.main { min-height: 52px; }
 button:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: default; }
+#saved { font-weight: 600; }
+#saved:not(:empty)::before { content: "✓ "; color: var(--accent); }
+main > section, main > form { animation: appear 0.25s ease-out; }
+@keyframes appear { from { opacity: 0; transform: translateY(8px); } }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 header :focus-visible { outline-color: #fff; }
 
@@ -89,6 +112,23 @@ input[role="switch"]:checked { background: radial-gradient(circle at 37px 50%, #
 #drop { display: grid; place-items: center; text-align: center; min-height: 92px; padding: 12px; background: var(--field); border: 2px dashed var(--soft); }
 #drop.over { border-color: var(--accent); }
 #file:focus-visible + #drop { outline: 3px solid var(--accent); }
+#news { align-self: flex-start; color: #ffb487; font-weight: 600; text-underline-offset: 3px; }
+#suggest p { margin: 0 0 12px; }
+summary { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
+summary::before { content: ""; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); transition: transform 0.15s; }
+details[open] > summary::before { transform: rotate(45deg); }
+#other { margin-top: 16px; }
+#other .row { border-top: 1px solid var(--line); margin-bottom: 16px; }
+#chosen { font-weight: 600; margin-bottom: 4px; }
+#chosen-notes, .warning { margin: 4px 0; }
+.warning:not(:empty) { margin: 12px 0; padding-left: 14px; border-left: 3px solid var(--lining); }
+#start { margin-top: 12px; }
+#log { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); }
+.scroll { max-height: 340px; overflow: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { position: sticky; top: 0; background: var(--bg); }
+td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 progress { width: 100%; height: 18px; appearance: none; border: 0; border-radius: 9px; overflow: hidden; background: var(--field); }
 progress::-webkit-progress-bar { background: var(--field); }
 progress::-webkit-progress-value { background: var(--lining); }
@@ -103,7 +143,13 @@ progress::-moz-progress-bar { background: var(--lining); }
   h1 { font-size: 32px; }
   .pocket { max-height: 230px; }
   select { min-width: 150px; }
+  table, thead, tbody, tr, td { display: block; }
+  thead { display: none; }
+  td { border: 0; padding: 0; }
+  td:nth-child(2) { font-weight: 600; }
+  tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-state="on"] .led, [data-state="busy"] .led { animation: none; fill: var(--lining); }
+  *, .ring, .tap { animation: none !important; transition: none !important; }
+  [data-state="on"] .led, [data-state="busy"] .led { fill: var(--lining); }
 }

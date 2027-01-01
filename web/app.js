@@ -1,6 +1,8 @@
 /* Oberflaeche. Alles Technische steht in button.js und protocol.js. */
 import { Button } from "./button.js";
+import { formatTime, Log } from "./log.js";
 import { ACTIONS, CLICK_GAP, compareVersions, DEFAULT_PREFS, parseImage } from "./protocol.js";
+import { fetchImage, loadReleases, suggestion } from "./releases.js";
 
 const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
@@ -8,10 +10,59 @@ const show = (id, on) => { $(id).hidden = !on; };
 const GESTURES = [["1× drücken", ""], ["2× drücken", ""], ["3× drücken", ""],
   ["Lang halten", "Ab 0,8 Sekunden, passiert in der Tasche leicht aus Versehen"]];
 
+/*
+ * off         nicht verbunden        busy        Update wird hochgeladen
+ * connecting  verbindet              done        Update ist drauf, der bestaetigende Druck fehlt
+ * on          verbunden              restarting  Knopf startet neu
+ * saving      speichert              ready       Knopf ist wieder Fernbedienung
+ */
+const STATUS = {
+  off: "Nicht verbunden", connecting: "Verbinde …", on: "Verbunden", saving: "Speichere …",
+  busy: "Update läuft", done: "Update ist drauf", restarting: "Startet neu …", ready: "Fertig",
+};
+let state = "off";
 let button = null; /* verbundener Knopf */
-let image = null;  /* gepruefte Update-Datei */
-let uploading = false;
-let leaving = false; /* die naechste Trennung ist beabsichtigt */
+let image = null;  /* gepruefte Datei unter "Andere Version" */
+let releases = []; /* Versionen auf dieser Seite, neueste zuerst */
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* --- Protokoll --- */
+
+const log = new Log((() => {
+  try {
+    return localStorage;
+  } catch {
+    return null; /* im Browser gesperrt */
+  }
+})());
+
+function note(event, details) {
+  log.add(event, details);
+  showLog();
+}
+
+function showLog() {
+  $("log-rows").replaceChildren(...log.entries.map((entry) => {
+    const row = document.createElement("tr");
+    for (const text of [formatTime(entry.time), entry.event, entry.details]) {
+      row.append(Object.assign(document.createElement("td"), { textContent: text }));
+    }
+    return row;
+  }));
+  $("log-save").disabled = $("log-clear").disabled = log.entries.length === 0;
+}
+
+$("log-save").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([log.toCsv()], { type: "text/csv" }));
+  Object.assign(document.createElement("a"), { href: url, download: "pockettap-protokoll.csv" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+$("log-clear").addEventListener("click", () => {
+  if (!confirm("Das ganze Protokoll löschen?")) return;
+  log.clear();
+  showLog();
+});
 
 /* --- Anzeige --- */
 
@@ -29,22 +80,44 @@ function explain(error) {
   return error.message;
 }
 
-function render() {
+function setState(next) {
+  state = next;
   const on = button !== null;
-  document.body.dataset.state = uploading ? "busy" : on ? "on" : "off";
-  $("status").textContent = uploading ? "Update läuft" : on ? "Verbunden" : "Nicht verbunden";
+  const waiting = state === "saving" || state === "restarting";
+  document.body.dataset.state = state;
+  document.body.toggleAttribute("data-ok", state === "ready");
+  $("status").textContent = STATUS[state];
   show("facts", on);
-  show("connect", !on);
-  show("finish", on && !uploading);
-  show("prefs", on && button.prefs !== null && !uploading);
-  show("old", on && button.prefs === null && !uploading);
-  show("update", on);
-  show("pick", !uploading);
-  show("running", uploading);
   if (on) {
     $("battery").textContent = `${button.battery} %`;
     $("version").textContent = button.version;
   }
+  show("connect", !on);
+  $("connect").disabled = state === "connecting" || !navigator.bluetooth;
+  $("connect").textContent = state === "connecting" ? "Verbinde …" : "Mit Knopf verbinden";
+  show("finish", on && state !== "busy");
+  $("finish").disabled = waiting;
+  $("finish").textContent = state === "restarting" ? "Knopf startet neu …" : "Fertig, Knopf neu starten";
+  $("save").textContent = state === "saving" ? "Speichere …" : "Im Knopf speichern";
+  document.querySelector("main").inert = waiting;
+
+  show("intro", state === "off" || state === "connecting");
+  show("prefs", on && button.prefs !== null && state !== "busy");
+  show("old", on && button.prefs === null && state !== "busy");
+  show("update", on);
+  show("pick", state !== "busy");
+  show("running", state === "busy");
+  show("news", state === "on" && suggestion(releases, button.version) !== null);
+  show("done", state === "done");
+  show("ready", state === "ready");
+}
+
+/* Haken im Bild fuer einen Moment: das hat geklappt. */
+let flashTimer;
+function flash() {
+  clearTimeout(flashTimer);
+  document.body.toggleAttribute("data-ok", true);
+  flashTimer = setTimeout(() => document.body.toggleAttribute("data-ok", state === "ready"), 1800);
 }
 
 /* --- Einstellungen --- */
@@ -84,135 +157,222 @@ function formChanged() {
   $("saved").textContent = "";
 }
 
+function describe({ actions, clickGap, led }) {
+  return ["1×", "2×", "3×", "lang"].map((name, i) => `${name} ${ACTIONS[actions[i]]}`).join(", ")
+    + `, Tempo ${clickGap} ms, LED ${led ? "an" : "aus"}`;
+}
+
 $("prefs").addEventListener("input", formChanged);
 $("defaults").addEventListener("click", () => fillForm(DEFAULT_PREFS));
 $("prefs").addEventListener("submit", async (event) => {
   event.preventDefault();
   message();
-  $("save").disabled = true;
+  setState("saving");
   try {
-    await button.savePrefs(readForm());
+    /* Kurz warten, sonst flackert die Anzeige nur */
+    await Promise.all([button.savePrefs(readForm()), pause(500)]);
+    setState("on");
+    formChanged();
     $("saved").textContent = "Gespeichert. Gilt, sobald der Knopf neu startet.";
+    note("Einstellungen gespeichert", describe(button.prefs));
+    flash();
   } catch (e) {
-    $("save").disabled = false;
-    message(explain(e));
+    note("Speichern gescheitert", e.message);
+    if (!button) return; /* getrennt, das meldet connectionLost() */
+    setState("on");
+    message(`Nicht gespeichert: ${explain(e)}`);
   }
 });
 
 /* --- Verbindung --- */
 
 $("connect").addEventListener("click", async () => {
+  const before = state;
   message();
-  show("done", false);
-  show("intro", true);
-  $("connect").disabled = true;
-  $("status").textContent = "Verbinde …";
+  setState("connecting");
   try {
     const found = await Button.connect(navigator.bluetooth);
+    found.addEventListener("disconnect", () => connectionLost(found));
     button = found;
-    leaving = false;
-    found.addEventListener("disconnect", () => disconnected());
-    show("intro", false);
+    note("Verbunden", `Firmware ${found.version}, Batterie ${found.battery} %`);
     if (found.prefs) fillForm(found.prefs);
+    await offerReleases();
+    if (!button) return; /* inzwischen getrennt, schon gemeldet */
+    setState("on");
+    flash();
     if (!found.confirmed) {
       message("Diese Firmware ist noch nicht bestätigt. Beim nächsten Neustart des Knopfs kommt die alte zurück.");
     }
-    if (!found.connected) disconnected();
   } catch (e) {
-    /* NotFoundError: Auswahlfenster geschlossen */
-    if (e.name !== "NotFoundError") message(explain(e));
+    /* NotFoundError: Auswahlfenster geschlossen, dann bleibt alles wie es war */
+    const closed = e.name === "NotFoundError";
+    if (!closed) note("Verbinden gescheitert", e.message);
+    setState(closed ? before : "off");
+    if (!closed) message(explain(e));
   }
-  $("connect").disabled = false;
-  render();
 });
 
-function disconnected() {
+/* Unerwartet getrennt. Beim Update und beim Neustart kuemmert sich der jeweilige Ablauf darum. */
+function connectionLost(which) {
+  if (which !== button || state === "busy" || state === "restarting") return;
   button = null;
-  if (!leaving && !uploading) message("Die Verbindung ist beendet. Zum Weitermachen wieder 5× drücken und neu verbinden.");
-  if (!uploading && $("done").hidden) show("intro", true);
-  render();
+  note("Getrennt", "Knopf gedrückt, außer Reichweite oder Zeit abgelaufen");
+  setState("off");
+  message("Die Verbindung ist beendet. Zum Weitermachen wieder 5× drücken und neu verbinden.");
+}
+
+/* Selbst trennen: bis der Browser den Neustart bemerkt, vergehen sonst mehrere Sekunden. */
+function letGo(next) {
+  const old = button;
+  button = null;
+  old.disconnect();
+  setState(next);
 }
 
 $("finish").addEventListener("click", async () => {
   if (!$("save").disabled && button.prefs && !confirm("Die Änderungen sind noch nicht gespeichert. Trotzdem neu starten?")) return;
-  leaving = true;
+  message();
+  setState("restarting");
   try {
-    await button.restart();
+    await Promise.all([button.restart(), pause(900)]);
+    note("Knopf neu gestartet", "");
+    letGo("ready");
   } catch (e) {
-    leaving = false;
+    note("Neustart gescheitert", e.message);
+    if (button.connected) setState("on");
+    else letGo("off");
     message(explain(e));
   }
 });
 
 /* --- Update --- */
 
-async function choose(file) {
+/* Nach jedem Verbinden: was gibt es auf der Seite, und was davon ist neuer? */
+async function offerReleases() {
+  let problem = "";
+  try {
+    releases = await loadReleases();
+  } catch (e) {
+    releases = [];
+    problem = `${e.message} Eine eigene Datei kannst du trotzdem einspielen.`;
+  }
+  if (!button) return;
+  const newer = suggestion(releases, button.version);
+  $("suggest-title").textContent = problem
+    || (newer ? `Version ${newer.version} ist verfügbar` : "Du hast die neueste Version.");
+  $("suggest-notes").textContent = newer?.notes ?? "";
+  show("suggest-start", newer !== null);
+  $("news").textContent = newer ? `Version ${newer.version} verfügbar` : "";
+
+  $("release").replaceChildren(new Option("Bitte wählen", ""), ...releases.map((release) => {
+    const order = compareVersions(release.version, button.version);
+    const option = new Option(release.version + (order === 0 ? " (läuft gerade)" : order < 0 ? " (älter)" : " (neuer)"), release.version);
+    option.disabled = order === 0;
+    return option;
+  }));
+  $("release").disabled = releases.length === 0;
+  $("file").value = "";
+  choose(null);
+}
+
+let choice = 0; /* nur die juengste Auswahl zaehlt, falls eine fruehere noch laedt */
+
+/* load liefert die gepruefte Datei, text beschreibt sie */
+async function choose(load, { label = "", notes = "", warning = "" } = {}) {
+  const mine = ++choice;
   image = null;
   show("start", false);
-  if (!file) return;
+  $("chosen").textContent = load ? "Wird geprüft …" : "";
+  $("chosen-notes").textContent = $("chosen-warning").textContent = "";
+  if (!load) return;
   try {
-    image = await parseImage(new Uint8Array(await file.arrayBuffer()));
-    const order = compareVersions(image.version, button?.version ?? image.version);
-    $("file-info").textContent = `${file.name}: Version ${image.version}`
-      + (order < 0 ? ", älter als die laufende." : order === 0 ? ", gleiche Nummer wie die laufende." : ".");
+    const loaded = await load();
+    if (mine !== choice) return;
+    image = loaded;
+    const older = button && compareVersions(image.version, button.version) < 0;
+    $("chosen").textContent = `${label}Version ${image.version}${older ? ", älter als die laufende" : ""}`;
+    $("chosen-notes").textContent = notes;
+    $("chosen-warning").textContent = warning;
     show("start", true);
   } catch (e) {
-    $("file-info").textContent = e.message;
+    if (mine === choice) $("chosen").textContent = e.message;
   }
 }
 
-$("file").addEventListener("change", () => choose($("file").files[0]));
+const chooseFile = (file) => {
+  $("release").value = "";
+  choose(file && (async () => parseImage(new Uint8Array(await file.arrayBuffer()))), { label: `${file?.name}: ` });
+};
+
+$("release").addEventListener("change", () => {
+  $("file").value = "";
+  const release = releases.find((r) => r.version === $("release").value);
+  choose(release && (() => fetchImage(release)), release);
+});
+$("file").addEventListener("change", () => chooseFile($("file").files[0]));
 /* Daneben fallen gelassen, wuerde der Browser die Datei oeffnen und die Seite verlassen */
 for (const type of ["dragover", "drop"]) addEventListener(type, (e) => e.preventDefault());
 $("drop").addEventListener("dragover", () => $("drop").classList.add("over"));
 $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
 $("drop").addEventListener("drop", (e) => {
   $("drop").classList.remove("over");
-  choose(e.dataTransfer.files[0]);
+  chooseFile(e.dataTransfer.files[0]);
 });
 
 function progress(done, total, started) {
   const share = done / total;
   const seconds = ((performance.now() - started) / 1000) * (1 / share - 1);
   $("bar").value = share * 100;
+  document.body.style.setProperty("--share", share * 100);
   $("percent").textContent = `${Math.floor(share * 100)} %`;
   $("left").textContent = share < 0.03 ? "" : done === total ? "Wird geprüft …"
     : seconds < 60 ? "noch unter einer Minute" : `noch etwa ${Math.ceil(seconds / 60)} Minuten`;
 }
 
-$("start").addEventListener("click", async () => {
-  message();
-  uploading = true;
-  render();
-  progress(0, 1, performance.now());
+async function install(load, origin) {
+  const from = button.version;
   const started = performance.now();
-  let failure = null;
+  let share = 0;
+  let to = "?";
+  message();
+  setState("busy");
+  progress(0, 1, started);
   try {
-    await button.update(image, (done, total) => progress(done, total, started));
-    leaving = true;
+    const next = await load();
+    to = next.version;
+    note("Update gestartet", `${from} → ${to}, ${origin}, ${next.data.length} Bytes`);
+    await button.update(next, (done, total) => {
+      share = done / total;
+      progress(done, total, started);
+    });
+    note("Update hochgeladen", `${from} → ${to} in ${Math.round((performance.now() - started) / 1000)} s, Bestätigung am Knopf fehlt noch`);
+    letGo("done");
+    flash();
   } catch (e) {
-    failure = e;
+    note("Update gescheitert", `${from} → ${to} bei ${Math.floor(share * 100)} %: ${e.message}`);
+    if (button.connected) setState("on");
+    else letGo("off");
+    message(`${explain(e)} Die bisherige Firmware läuft weiter.`);
   }
-  uploading = false;
-  if (failure) {
-    message(`${explain(failure)} Die bisherige Firmware läuft weiter.`);
-    show("intro", button === null);
-  } else {
-    /* Der Knopf startet neu. Auf seine Abmeldung warten wir nicht, sie kann Sekunden dauern. */
-    button?.disconnect();
-    button = null;
-    show("intro", false);
-    show("done", true);
-  }
-  render();
+}
+
+$("start").addEventListener("click", () => {
+  const chosen = image;
+  install(async () => chosen, $("release").value ? "von der Webseite" : "eigene Datei");
+});
+$("suggest-start").addEventListener("click", () => {
+  const release = suggestion(releases, button.version);
+  install(() => fetchImage(release), "von der Webseite");
 });
 
-addEventListener("beforeunload", (e) => { if (uploading) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { if (state === "busy") e.preventDefault(); });
 
 /* --- Start --- */
 
-if (!navigator.bluetooth) {
-  $("connect").disabled = true;
+showLog();
+setState("off");
+if (!isSecureContext) {
+  message("Bluetooth geht nur über eine sichere Verbindung. Öffne diese Seite mit https:// am Anfang der Adresse.");
+} else if (!navigator.bluetooth) {
   message("Dieser Browser kann kein Web Bluetooth. Öffne die Seite in Chrome oder Edge am PC.");
 }
-render();

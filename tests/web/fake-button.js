@@ -31,7 +31,9 @@ export class FakeButton {
     Object.assign(this, {
       version: "0.2.0+0", battery: 55, mtu: 247, hasPrefs: true, confirmed: true, delay: 0,
       prefs: [1, 1, 2, 3, 0, 0x5e, 1, 1], runningHash: new Uint8Array(32).fill(7),
-      upload: null, pending: false, rebooted: false, corrupt: false, dropAt: Infinity, log: [],
+      upload: null, pending: false, rebooted: false, corrupt: false, dropAt: Infinity,
+      lossDelay: 5, /* ms, bis der Browser den Neustart bemerkt. In echt mehrere Sekunden */
+      log: [],
     }, options);
     this.characteristics = new Map();
     this.device = Object.assign(new EventTarget(), { name: "PocketTap Wartung" });
@@ -121,7 +123,7 @@ export class FakeButton {
     if (group === 0 && command === 5 && op === 2) {
       this.rebooted = true;
       this.log.push("reset");
-      setTimeout(() => this.drop(), 5);
+      setTimeout(() => this.drop(), this.lossDelay);
       return {};
     }
     if (group === 1 && command === 0 && op === 0) return this.images();
