@@ -20,6 +20,11 @@ const STATUS = {
   off: "Nicht verbunden", connecting: "Verbinde …", on: "Verbunden", saving: "Speichere …",
   busy: "Update läuft", done: "Update ist drauf", restarting: "Startet neu …", ready: "Fertig",
 };
+/* Welche Inhalte rechts stehen. Wechselt das, blendet die Seite ueber. */
+const VIEW = {
+  off: "intro", connecting: "intro", on: "settings", saving: "settings", restarting: "settings",
+  busy: "busy", done: "done", ready: "ready",
+};
 let state = "off";
 let button = null; /* verbundener Knopf */
 let image = null;  /* gepruefte Datei unter "Andere Version" */
@@ -81,23 +86,22 @@ function explain(error) {
 }
 
 function setState(next) {
+  const otherView = VIEW[next] !== VIEW[state];
   state = next;
   const on = button !== null;
   const waiting = state === "saving" || state === "restarting";
   document.body.dataset.state = state;
   document.body.toggleAttribute("data-ok", state === "ready");
   $("status").textContent = STATUS[state];
-  show("facts", on);
-  if (on) {
-    $("battery").textContent = `${button.battery} %`;
-    $("version").textContent = button.version;
-  }
+  $("battery").textContent = on ? `${button.battery} %` : "–";
+  $("version").textContent = on ? button.version : "–";
   show("connect", !on);
   $("connect").disabled = state === "connecting" || !navigator.bluetooth;
   $("connect").textContent = state === "connecting" ? "Verbinde …" : "Mit Knopf verbinden";
-  show("finish", on && state !== "busy");
-  $("finish").disabled = waiting;
-  $("finish").textContent = state === "restarting" ? "Knopf startet neu …" : "Fertig, Knopf neu starten";
+  show("finish", on);
+  $("finish").disabled = waiting || state === "busy";
+  $("finish").textContent = state === "restarting" ? "Knopf startet neu …"
+    : state === "busy" ? "Bitte warten …" : "Fertig, Knopf neu starten";
   $("save").textContent = state === "saving" ? "Speichere …" : "Im Knopf speichern";
   document.querySelector("main").inert = waiting;
 
@@ -110,6 +114,11 @@ function setState(next) {
   show("news", state === "on" && suggestion(releases, button.version) !== null);
   show("done", state === "done");
   show("ready", state === "ready");
+
+  if (otherView) {
+    scrollTo(0, 0);
+    document.querySelector("main").animate({ opacity: [0, 1] }, 250);
+  }
 }
 
 /* Haken im Bild fuer einen Moment: das hat geklappt. */
@@ -166,14 +175,14 @@ $("prefs").addEventListener("input", formChanged);
 $("defaults").addEventListener("click", () => fillForm(DEFAULT_PREFS));
 $("prefs").addEventListener("submit", async (event) => {
   event.preventDefault();
-  message();
   setState("saving");
   try {
     /* Kurz warten, sonst flackert die Anzeige nur */
     await Promise.all([button.savePrefs(readForm()), pause(500)]);
+    message(); /* erst jetzt: verschwaende eine alte Meldung sofort, ruckte die Seite zweimal */
     setState("on");
     formChanged();
-    $("saved").textContent = "Gespeichert. Gilt, sobald der Knopf neu startet.";
+    $("saved").textContent = "Gespeichert, gilt nach dem Neustart.";
     note("Einstellungen gespeichert", describe(button.prefs));
     flash();
   } catch (e) {
@@ -188,7 +197,6 @@ $("prefs").addEventListener("submit", async (event) => {
 
 $("connect").addEventListener("click", async () => {
   const before = state;
-  message();
   setState("connecting");
   try {
     const found = await Button.connect(navigator.bluetooth);
@@ -198,6 +206,7 @@ $("connect").addEventListener("click", async () => {
     if (found.prefs) fillForm(found.prefs);
     await offerReleases();
     if (!button) return; /* inzwischen getrennt, schon gemeldet */
+    message();
     setState("on");
     flash();
     if (!found.confirmed) {
@@ -231,11 +240,11 @@ function letGo(next) {
 
 $("finish").addEventListener("click", async () => {
   if (!$("save").disabled && button.prefs && !confirm("Die Änderungen sind noch nicht gespeichert. Trotzdem neu starten?")) return;
-  message();
   setState("restarting");
   try {
     await Promise.all([button.restart(), pause(900)]);
     note("Knopf neu gestartet", "");
+    message();
     letGo("ready");
   } catch (e) {
     note("Neustart gescheitert", e.message);
@@ -262,7 +271,7 @@ async function offerReleases() {
     || (newer ? `Version ${newer.version} ist verfügbar` : "Du hast die neueste Version.");
   $("suggest-notes").textContent = newer?.notes ?? "";
   show("suggest-start", newer !== null);
-  $("news").textContent = newer ? `Version ${newer.version} verfügbar` : "";
+  $("news").querySelector("a").textContent = newer?.version ?? "";
 
   $("release").replaceChildren(new Option("Bitte wählen", ""), ...releases.map((release) => {
     const order = compareVersions(release.version, button.version);

@@ -30,11 +30,11 @@
     <path class="puller" d="M330 62 l16 -1 l5 44 q-9 9 -18 2 z"/>
   </svg>
   <p id="status" role="status">Nicht verbunden</p>
-  <dl id="facts" hidden>
-    <div><dt>Batterie</dt><dd id="battery"></dd></div>
-    <div><dt>Firmware</dt><dd id="version"></dd></div>
+  <dl>
+    <div><dt>Batterie</dt><dd id="battery">–</dd></div>
+    <div><dt>Firmware</dt><dd id="version">–</dd></div>
+    <div id="news" hidden><dt>Neu</dt><dd><a href="#update"></a></dd></div>
   </dl>
-  <a id="news" href="#update" hidden></a>
   <button id="connect" class="main">Mit Knopf verbinden</button>
   <button id="finish" class="main" hidden>Fertig, Knopf neu starten</button>
 </header>
@@ -139,5 +139,11 @@
     </div>
   </details>
 </main>
+
+<footer>
+  <a id="site" href="https://github.com/PhiMaii/pockettap/commits/main/web">Webseite, lokale Fassung</a>
+  <a href="https://github.com/PhiMaii/pockettap">Quellcode auf GitHub</a>
+  <a href="https://github.com/PhiMaii/pockettap/issues">Problem melden</a>
+</footer>
 </body>
 </html>

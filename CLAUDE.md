@@ -184,7 +184,11 @@ Webseite (`web/`, ohne Abhängigkeiten): `python scripts/web.py`, dann http://lo
 `node --test tests/web/test.mjs` (Datenformate, Ablauf gegen `tests/web/fake-button.js`).
 
 Jeder Push auf `main` mit Änderungen in `web/` oder `tests/web/` veröffentlicht `web/` über GitHub Pages
-(`.github/workflows/webseite.yml`). Web Bluetooth braucht dort HTTPS.
+(`.github/workflows/webseite.yml`). Web Bluetooth braucht dort HTTPS. Die Version im Footer trägt dabei
+`scripts/stamp-web.sh` ein (Anzahl der Commits an `web/`), lokal steht dort "lokale Fassung".
+
+Nichts auf der Seite darf beim Verbinden, Speichern, Neustart oder Update springen: Plätze fest reservieren statt
+Elemente ein- und auszublenden. Wechselt der Inhalt rechts ganz, blendet `setState()` über.
 
 Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/firmware/` kopieren und in `versions.json` eintragen
 (`version`, `date`, `notes`, optional `warning`). Die Tests prüfen Datei und Nummer. Nur am Gerät getestete Versionen

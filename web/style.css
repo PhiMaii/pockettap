@@ -16,11 +16,11 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
+html { scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 17px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+  min-height: 100vh; display: grid; grid-template: 1fr auto / minmax(300px, 2fr) minmax(0, 3fr);
 }
 
 /* --- Jacke --- */
@@ -28,7 +28,7 @@ header {
   background: linear-gradient(160deg, var(--cloth-light), var(--cloth) 45%, var(--cloth-deep));
   color: var(--on-cloth); padding: 32px clamp(20px, 3vw, 44px);
   display: flex; flex-direction: column; gap: 14px;
-  position: sticky; top: 0; height: 100vh; min-height: 560px;
+  position: sticky; top: 0; height: 100vh; min-height: 560px; grid-row: 1 / 3;
 }
 h1 { margin: 0; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em; }
 .pocket { width: min(100%, 420px); flex: 1 1 200px; min-height: 180px; align-self: center; }
@@ -51,12 +51,14 @@ h1 { margin: 0; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em; }
 .ring {
   fill: none; stroke: var(--lining); stroke-width: 8; stroke-linecap: round; opacity: 0;
   stroke-dasharray: 25 100; transform: rotate(-90deg); transform-origin: 203px 203px;
+  transition: opacity 0.3s, stroke-dasharray 0s 0.3s; /* erst ausblenden, dann zuruecksetzen */
 }
-[data-state="connecting"] .ring, [data-state="saving"] .ring, [data-state="restarting"] .ring { opacity: 1; animation: spin 1s linear infinite; }
-[data-state="busy"] .ring { opacity: 1; stroke-dasharray: var(--share, 0) 100; }
-.check { fill: none; stroke: var(--accent-strong); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; opacity: 0; }
+[data-state="connecting"] .ring, [data-state="saving"] .ring, [data-state="restarting"] .ring { opacity: 1; animation: spin 1s linear infinite; transition: opacity 0.2s; }
+[data-state="busy"] .ring { opacity: 1; transition: opacity 0.2s; stroke-dasharray: var(--share, 0) 100; }
+.check { fill: none; stroke: var(--accent-strong); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; opacity: 0; transition: opacity 0.3s, stroke-dashoffset 0s 0.3s; }
 [data-ok] .check { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.35s 0.15s ease-out; }
-[data-ok] .ring { opacity: 1; stroke-dasharray: 100 0; animation: none; transition: stroke-dasharray 0.3s ease-out; }
+/* dreht sich weiter, waehrend er sich schliesst: ohne die Animation spraenge er auf den Anfang */
+[data-ok] .ring { opacity: 1; stroke-dasharray: 100 0; animation: spin 1s linear infinite; transition: stroke-dasharray 0.3s ease-out; }
 [data-ok] .led { visibility: hidden; }
 /* Nach dem Update fehlt noch der Druck: das Bild macht ihn vor */
 .tap { transform-origin: 203px 203px; }
@@ -65,7 +67,8 @@ h1 { margin: 0; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em; }
 @keyframes press { 0%, 55%, 85%, 100% { transform: scale(1); } 70% { transform: scale(0.88); } }
 
 #status { margin: 0; font-size: 21px; font-weight: 600; }
-dl { margin: 0; display: flex; gap: 32px; }
+dl { margin: 0; display: flex; gap: 28px; }
+#news a { color: #ffb487; text-underline-offset: 4px; }
 dt { font-size: 15px; opacity: 0.85; }
 dd { margin: 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -94,10 +97,9 @@ button { padding: 0 18px; color: var(--ink); background: none; border: 1px solid
 button.main { background: var(--lining); border-color: var(--lining); color: #1b1206; font-weight: 600; }
 header button.main { min-height: 52px; }
 button:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: default; }
-#saved { font-weight: 600; }
+#save { min-width: 190px; }
+#saved { flex-basis: 100%; min-height: 1.5em; font-weight: 600; } /* Platz ist immer da, sonst rutscht beim Speichern alles */
 #saved:not(:empty)::before { content: "✓ "; color: var(--accent); }
-main > section, main > form { animation: appear 0.25s ease-out; }
-@keyframes appear { from { opacity: 0; transform: translateY(8px); } }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 header :focus-visible { outline-color: #fff; }
 
@@ -112,7 +114,6 @@ input[role="switch"]:checked { background: radial-gradient(circle at 37px 50%, #
 #drop { display: grid; place-items: center; text-align: center; min-height: 92px; padding: 12px; background: var(--field); border: 2px dashed var(--soft); }
 #drop.over { border-color: var(--accent); }
 #file:focus-visible + #drop { outline: 3px solid var(--accent); }
-#news { align-self: flex-start; color: #ffb487; font-weight: 600; text-underline-offset: 3px; }
 #suggest p { margin: 0 0 12px; }
 summary { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
 summary::before { content: ""; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); transition: transform 0.15s; }
@@ -133,11 +134,14 @@ progress { width: 100%; height: 18px; appearance: none; border: 0; border-radius
 progress::-webkit-progress-bar { background: var(--field); }
 progress::-webkit-progress-value { background: var(--lining); }
 progress::-moz-progress-bar { background: var(--lining); }
-#percent { font-size: 32px; font-variant-numeric: tabular-nums; margin-right: 8px; }
+#percent { display: inline-block; min-width: 2.7em; font-size: 32px; font-variant-numeric: tabular-nums; margin-right: 8px; }
 #message { margin: 0 0 28px; padding: 14px 18px; border-radius: 8px; background: light-dark(#fff0e6, #40240f); border: 1px solid var(--lining); }
 
+footer { padding: 16px clamp(20px, 5vw, 72px) 28px; max-width: 820px; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; }
+footer a { color: var(--soft); padding: 6px 0; text-underline-offset: 3px; }
+footer a:hover { color: var(--ink); }
+
 @media (max-width: 760px) {
-  html, body { height: auto; }
   body { display: block; }
   header { position: static; height: auto; min-height: 0; padding: 20px; }
   h1 { font-size: 32px; }
