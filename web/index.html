@@ -126,6 +126,16 @@
     <p>Erst dann bleibt die neue Firmware. Ohne diesen Druck kommt beim nächsten Neustart die alte zurück, also auch nach 5× oder einem Batteriewechsel.</p>
   </section>
 
+  <section id="history">
+    <h2>Batterieverlauf</h2>
+    <p id="forecast"><b id="outlook"></b><br><span id="outlook-why"></span></p>
+    <div id="chart">
+      <svg role="img" aria-label="Batteriestand über die Zeit, mit den Pfeiltasten ablesbar. Alle Werte stehen auch im Protokoll."></svg>
+      <div class="tip" role="status"><b></b><span></span></div>
+    </div>
+    <p class="note">Gemessen wird bei jedem Verbinden mit dieser Seite. Der Knopf leitet die Prozente aus der Spannung ab, sie schwanken daher mit der Temperatur.</p>
+  </section>
+
   <details id="log">
     <summary>Protokoll</summary>
     <p class="note">Verbindungen, Batteriestand, Einstellungen und Updates. Es liegt nur in diesem Browser und wird nirgendwohin gesendet.</p>

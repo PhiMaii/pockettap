@@ -195,6 +195,9 @@ Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/firmware/` k
 eintragen, denn die Seite schlägt die neueste vor.
 
 Das Protokoll der Seite (`web/log.js`) liegt nur im localStorage des Browsers, höchstens 500 Einträge.
+Der Batterieverlauf (`web/battery.js`, Zeichnung in `web/chart.js`) liest daraus die Einträge "Verbunden" mit
+"Batterie N %". Wer diesen Text in `app.js` ändert, muss auch `readings()` anpassen. Ein Anstieg ab 25 Punkten gilt als
+neue Batterie, eine Schätzung gibt es ab 7 Tagen und 10 Punkten Verbrauch.
 
 Funk-Update vom PC (Windows): `tools/update/.venv/Scripts/python tools/update/ptap.py status` bzw. `update DATEI`,
 Knopf vorher mit 5x in den Wartungsmodus. Tests: `test_ptap.py DATEI`. Update-Dateien liegen in `build/update/`.

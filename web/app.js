@@ -1,5 +1,7 @@
 /* Oberflaeche. Alles Technische steht in button.js und protocol.js. */
+import { outlook, readings, roughDate } from "./battery.js";
 import { Button } from "./button.js";
+import { BatteryChart } from "./chart.js";
 import { formatTime, Log } from "./log.js";
 import { ACTIONS, CLICK_GAP, compareVersions, DEFAULT_PREFS, parseImage } from "./protocol.js";
 import { fetchImage, loadReleases, suggestion } from "./releases.js";
@@ -56,6 +58,21 @@ function showLog() {
     return row;
   }));
   $("log-save").disabled = $("log-clear").disabled = log.entries.length === 0;
+  showHistory();
+}
+
+const chart = new BatteryChart($("chart"));
+
+function showHistory() {
+  const list = readings(log.entries);
+  const { since, used, empty } = outlook(list);
+  const from = since?.toLocaleDateString("de", { day: "numeric", month: "long" });
+  $("outlook").textContent = !since ? "Noch keine Messung"
+    : empty ? `Reicht bei diesem Tempo bis etwa ${roughDate(empty)}` : "Noch zu früh für eine Schätzung";
+  $("outlook-why").textContent = !since ? "Bei jedem Verbinden kommt ein Punkt dazu."
+    : empty ? `Seit dem ${from} ${used} Prozentpunkte verbraucht. Das ist grob geschätzt.`
+      : "Dafür braucht es mindestens 7 Tage und 10 Prozentpunkte Verbrauch mit derselben Batterie.";
+  chart.show(list);
 }
 
 $("log-save").addEventListener("click", () => {
@@ -64,7 +81,7 @@ $("log-save").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 $("log-clear").addEventListener("click", () => {
-  if (!confirm("Das ganze Protokoll löschen?")) return;
+  if (!confirm("Das ganze Protokoll löschen? Der Batterieverlauf ist dann auch weg.")) return;
   log.clear();
   showLog();
 });

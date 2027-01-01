@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 
+import { dayTicks, outlook, readings, roughDate } from "../../web/battery.js";
 import { Button } from "../../web/button.js";
 import { cborDecode, cborEncode, compareVersions, decodePrefs, DEFAULT_PREFS, encodePrefs, parseImage }
   from "../../web/protocol.js";
@@ -211,4 +212,59 @@ test("Protokoll als CSV: fuer deutsches Excel, Sonderzeichen sicher", () => {
   log.add("Datei", "=1+1", new Date(2027, 0, 2, 9, 6, 0));
   assert.equal(log.toCsv(), '\ufeffZeit;Ereignis;Einzelheiten\r\n2027-01-02 09:05:07;Update;"a;""b""\nc"\r\n'
     + "2027-01-02 09:06:00;Datei;'=1+1\r\n");
+});
+
+/* Protokolleintraege wie in app.js, neueste zuerst. Tage ab dem 1. Maerz 2027, 12 Uhr */
+const day = (n) => new Date(2027, 2, 1 + n, 12);
+const logged = (...values) => values.map(([n, percent]) => (
+  { time: day(n), event: "Verbunden", details: `Firmware 0.2.0, Batterie ${percent} %` })).reverse();
+
+test("Batterieverlauf: aus dem Protokoll, aelteste zuerst, andere Eintraege zaehlen nicht", () => {
+  const entries = [{ time: day(9), event: "Update gestartet", details: "0.1.2, Batterie 5 %" },
+    ...logged([0, 100], [3, 98]), { time: day(0), event: "Verbunden", details: "" }];
+  assert.deepEqual(readings(entries), [
+    { time: day(0), percent: 100, fresh: true }, { time: day(3), percent: 98, fresh: false }]);
+  assert.deepEqual(readings([]), []);
+});
+
+test("Batterieverlauf: grosser Sprung nach oben ist eine neue Batterie, kleiner nur Schwankung", () => {
+  const fresh = (...values) => readings(logged(...values)).map((r) => r.fresh);
+  assert.deepEqual(fresh([0, 40], [1, 46], [2, 38], [3, 100], [4, 99]), [true, false, false, true, false]);
+});
+
+test("Batterieverlauf: Schaetzung erst nach genug Zeit und Verbrauch", () => {
+  const empty = (...values) => outlook(readings(logged(...values))).empty;
+  assert.equal(empty(), null);
+  assert.equal(empty([0, 90]), null);
+  assert.equal(empty([0, 90], [3, 60]), null, "zu kurz");
+  assert.equal(empty([0, 90], [30, 85]), null, "zu wenig verbraucht");
+  assert.equal(empty([0, 60], [30, 70]), null, "gestiegen");
+  /* 20 Punkte in 20 Tagen, also reichen die uebrigen 70 noch 70 Tage */
+  assert.equal(empty([0, 90], [5, 88], [20, 70]).toDateString(), day(90).toDateString());
+});
+
+test("Batterieverlauf: Schaetzung nur mit der jetzigen Batterie", () => {
+  const result = outlook(readings(logged([0, 50], [10, 10], [11, 100], [31, 80])));
+  assert.equal(result.since.toDateString(), day(11).toDateString());
+  assert.equal(result.used, 20);
+  assert.equal(result.empty.toDateString(), day(111).toDateString());
+});
+
+test("Batterieverlauf: Datum nur so genau, wie die Schaetzung ist", () => {
+  assert.equal(roughDate(new Date(2027, 2, 10), day(0)), "Anfang März 2027");
+  assert.equal(roughDate(new Date(2027, 2, 11), day(0)), "Mitte März 2027");
+  assert.equal(roughDate(new Date(2027, 3, 30), day(0)), "Ende April 2027");
+  assert.equal(roughDate(new Date(2027, 11, 24), day(0)), "Dezember 2027");
+});
+
+test("Batterieverlauf: Zeitachse aus ganzen Tagen, hoechstens so viele Striche wie gewuenscht", () => {
+  const one = dayTicks(day(0), day(0), 4);
+  assert.deepEqual(one, [new Date(2027, 2, 1), new Date(2027, 2, 2)]);
+  /* ueber die Zeitumstellung am 28. Maerz bleibt es Mitternacht */
+  for (const length of [1, 6, 40, 300, 2000]) {
+    const ticks = dayTicks(day(0), day(length), 4);
+    assert.ok(ticks.length >= 2 && ticks.length <= 5, `${length} Tage: ${ticks.length} Striche`);
+    assert.ok(ticks.every((t) => t.getHours() === 0));
+    assert.ok(ticks[0] <= day(0) && ticks.at(-1) >= day(length));
+  }
 });
