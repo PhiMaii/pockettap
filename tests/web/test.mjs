@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { dayTicks, outlook, readings, roughDate } from "../../web/battery.js";
-import { Button } from "../../web/button.js";
+import { dayTicks, outlook, readings, roughDate } from "../../web/einstellungen/battery.js";
+import { Button } from "../../web/einstellungen/button.js";
 import { cborDecode, cborEncode, compareVersions, decodePrefs, DEFAULT_PREFS, encodePrefs, parseImage }
-  from "../../web/protocol.js";
-import { Log } from "../../web/log.js";
-import { fetchImage, loadReleases, suggestion } from "../../web/releases.js";
+  from "../../web/einstellungen/protocol.js";
+import { Log } from "../../web/einstellungen/log.js";
+import { Gestures } from "../../web/gestures.js";
+import { fetchImage, loadReleases, suggestion } from "../../web/einstellungen/releases.js";
 import { FakeButton, makeImage } from "./fake-button.js";
 
 const hex = (bytes) => Buffer.from(bytes).toString("hex");
@@ -126,7 +127,7 @@ test("Neustart: der Knopf ist weg, bevor seine Antwort ankommt. Das ist kein Feh
 
 /* --- Versionen zum Herunterladen --- */
 
-const webFile = (path) => readFile(new URL(`../../web/${path}`, import.meta.url));
+const webFile = (path) => readFile(new URL(`../../web/einstellungen/${path}`, import.meta.url));
 /* Ersatz fuer fetch(), liest aus web/ */
 const fromDisk = async (path) => {
   try {
@@ -145,7 +146,7 @@ test("Versionsliste: jede Datei ist da, heil und hat die angegebene Nummer", asy
     assert.match(release.date, /^\d{4}-\d\d-\d\d$/);
     assert.ok(release.notes);
   }
-  const files = (await readdir(new URL("../../web/firmware/", import.meta.url))).filter((f) => f.endsWith(".bin"));
+  const files = (await readdir(new URL("../../web/einstellungen/firmware/", import.meta.url))).filter((f) => f.endsWith(".bin"));
   assert.equal(files.length, releases.length, "Datei ohne Eintrag in versions.json");
 });
 
@@ -267,4 +268,68 @@ test("Batterieverlauf: Zeitachse aus ganzen Tagen, hoechstens so viele Striche w
     assert.ok(ticks.every((t) => t.getHours() === 0));
     assert.ok(ticks[0] <= day(0) && ticks.at(-1) >= day(length));
   }
+});
+
+/* Virtueller Knopf der Landingpage, mit eigener Uhr: run bekommt (gestures, tick) und liefert nach 2 s die Gesten */
+function gesturesIn(run) {
+  const real = { setTimeout, clearTimeout };
+  let now = 0;
+  let timers = [];
+  globalThis.setTimeout = (call, ms) => {
+    timers.push({ call, at: now + ms });
+    return timers.at(-1);
+  };
+  globalThis.clearTimeout = (timer) => { timers = timers.filter((t) => t !== timer); };
+  const tick = (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      now = next.at;
+      clearTimeout(next);
+      next.call();
+    }
+    now = end;
+  };
+  try {
+    const seen = [];
+    run(new Gestures((g) => seen.push(g)), tick);
+    tick(2000);
+    return seen;
+  } finally {
+    Object.assign(globalThis, real);
+  }
+}
+
+/* steps: [Pause davor, Druckdauer] in ms */
+const press = (...steps) => gesturesIn((gestures, tick) => {
+  for (const [before, held] of steps) {
+    tick(before);
+    gestures.down();
+    tick(held);
+    gestures.up();
+  }
+});
+
+test("Virtueller Knopf: zaehlt Klicks wie die Firmware", () => {
+  assert.deepEqual(press([0, 80]), [1]);
+  assert.deepEqual(press([0, 80], [150, 80]), [2]);
+  assert.deepEqual(press([0, 80], [349, 80], [349, 80]), [3]);
+  assert.deepEqual(press([0, 80], [351, 80]), [1, 1], "zu langsam, also zwei einzelne");
+  assert.deepEqual(press(...Array(5).fill([100, 80])), [5]);
+});
+
+test("Virtueller Knopf: lang halten gilt ab 0,8 s, nach einem Klick verfaellt alles", () => {
+  assert.deepEqual(press([0, 799]), [1]);
+  assert.deepEqual(press([0, 900]), ["long"]);
+  assert.deepEqual(press([0, 80], [100, 900]), []);
+  assert.deepEqual(press([0, 900], [100, 80]), ["long", 1]);
+});
+
+test("Virtueller Knopf: abgebrochener Druck zaehlt nicht", () => {
+  assert.deepEqual(gesturesIn((gestures) => {
+    gestures.down();
+    gestures.cancel();
+    gestures.up();
+  }), []);
 });

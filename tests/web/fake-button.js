@@ -1,5 +1,5 @@
 /* Nachgebauter Knopf im Wartungsmodus mit der Web-Bluetooth-Schnittstelle, fuer Tests ohne Geraet. */
-import { cborDecode, cborEncode, parseImage, UUID } from "../../web/protocol.js";
+import { cborDecode, cborEncode, parseImage, UUID } from "../../web/einstellungen/protocol.js";
 
 const error = (name, text) => Object.assign(new Error(text), { name });
 const view = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

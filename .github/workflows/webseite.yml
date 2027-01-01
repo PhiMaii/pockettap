@@ -22,7 +22,7 @@ jobs:
         with:
           fetch-depth: 0 # ganze Historie, daraus entsteht die Versionsnummer
       - run: node --test tests/web/test.mjs
-      - run: bash scripts/stamp-web.sh web/index.html
+      - run: bash scripts/stamp-web.sh web/index.html web/einstellungen/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

@@ -4,155 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
-<title>PocketTap Einstellungen</title>
+<title>PocketTap: Musikknopf für die Jackentasche</title>
+<meta name="description" content="Ein kleiner Bluetooth-Knopf für die Jackentasche steuert die Musik am iPhone, ohne App. Hier kannst du ihn ausprobieren.">
+<meta property="og:title" content="PocketTap: Musikknopf für die Jackentasche">
+<meta property="og:description" content="Steuert die Musik am iPhone, ohne App. Probier den Knopf im Browser aus.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="landing.css">
+<script type="module" src="landing.js"></script>
 </head>
-<body data-state="off">
+<body>
 
-<header>
-  <h1>PocketTap</h1>
-  <svg class="pocket" viewBox="0 0 400 330" aria-hidden="true">
-    <path class="lining" d="M44 78 L356 52 L362 96 L50 122 Z"/>
-    <path class="cloth" d="M40 96 L366 69 L352 300 Q350 320 330 321 L76 326 Q56 326 54 306 Z"/>
-    <path class="stitch" d="M52 110 L354 85 L341 296 Q339 309 326 310 L80 314 Q67 314 66 301 Z"/>
-    <g class="tap">
-      <circle class="shade" cx="210" cy="212" r="76"/>
-      <circle class="rim" cx="203" cy="203" r="76"/>
-      <circle class="face" cx="203" cy="203" r="62"/>
-      <path class="shine" d="M155 178 A54 54 0 0 1 203 149"/>
-      <circle class="led" cx="203" cy="164" r="7"/>
-      <path class="check" pathLength="100" d="M170 208 l23 23 l44 -50"/>
-    </g>
-    <circle class="ring" pathLength="100" cx="203" cy="203" r="88"/>
-    <path class="zip" d="M36 92 L368 64"/>
-    <path class="puller" d="M330 62 l16 -1 l5 44 q-9 9 -18 2 z"/>
-  </svg>
-  <p id="status" role="status">Nicht verbunden</p>
-  <dl>
-    <div><dt>Batterie</dt><dd id="battery">–</dd></div>
-    <div><dt>Firmware</dt><dd id="version">–</dd></div>
-    <div id="news" hidden><dt>Neu</dt><dd><a href="#update"></a></dd></div>
-  </dl>
-  <button id="connect" class="main">Mit Knopf verbinden</button>
-  <button id="finish" class="main" hidden>Fertig, Knopf neu starten</button>
-</header>
+<div class="jacket">
+  <header>
+    <b>PocketTap</b>
+    <a href="https://github.com/PhiMaii/pockettap">GitHub</a>
+    <a class="main" href="einstellungen/">Knopf einstellen</a>
+  </header>
+  <div class="zip" aria-hidden="true"></div>
+
+  <section class="hero">
+    <div class="words">
+      <h1>Nächstes Lied. Das Handy bleibt in der Tasche.</h1>
+      <p>PocketTap ist ein kleiner Bluetooth-Knopf für die Jacke. Er steuert die Musik am iPhone, ohne App. Drück ihn einfach mal:</p>
+    </div>
+
+    <div class="try">
+      <button id="tap" type="button" aria-describedby="result">
+        <svg viewBox="16 16 176 176" role="img" aria-label="PocketTap-Knopf drücken">
+          <circle class="wave" cx="100" cy="100" r="78"/>
+          <circle class="shade" cx="106" cy="109" r="78"/>
+          <g class="cap">
+            <circle class="rim" cx="100" cy="100" r="78"/>
+            <circle class="face" cx="100" cy="100" r="64"/>
+            <path class="shine" d="M50 74 A56 56 0 0 1 100 44"/>
+            <circle class="led" cx="100" cy="60" r="7"/>
+          </g>
+        </svg>
+      </button>
+      <div class="moves">
+        <p>Oder vormachen lassen:</p>
+        <button type="button" data-gesture="1"><b>1×</b> Play / Pause</button>
+        <button type="button" data-gesture="2"><b>2×</b> Nächstes Lied</button>
+        <button type="button" data-gesture="3"><b>3×</b> Voriges Lied</button>
+        <button type="button" data-gesture="long"><b>Halten</b> Frei belegbar</button>
+      </div>
+      <p id="result" role="status"></p>
+    </div>
+
+    <div class="phone" data-track="0">
+      <div class="screen">
+        <p class="clock" aria-hidden="true"><span id="date"></span><b id="clock"></b></p>
+        <div class="player">
+          <div class="cover">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <g class="art"><rect width="100" height="100" fill="#22304f"/><circle cx="70" cy="28" r="12" fill="#ffe2b0"/><path d="M0 62 Q30 44 55 60 T100 54 V100 H0Z" fill="#3c5a4a"/><path d="M38 100 Q56 82 48 72 T60 58 L64 58 Q60 68 62 76 T66 100Z" fill="#e9d9b8"/></g>
+              <g class="art"><rect width="100" height="100" fill="#3a1d3f"/><circle cx="50" cy="34" r="30" fill="#7a3550"/><circle cx="50" cy="34" r="18" fill="#e0793f"/><circle cx="50" cy="34" r="8" fill="#ffe9b8"/><path d="M48 42h4v58h-4z" fill="#170c1c"/></g>
+              <g class="art"><rect width="100" height="100" fill="#0f3d46"/><rect x="14" y="30" width="72" height="44" rx="8" fill="#f0c23b"/><path d="M21 37h17v17H21zM42 37h17v17H42zM63 37h16v17H63z" fill="#0f3d46"/><circle cx="32" cy="76" r="8" fill="#0a2529"/><circle cx="68" cy="76" r="8" fill="#0a2529"/></g>
+            </svg>
+          </div>
+          <div class="song"><b id="title"></b><span id="artist"></span></div>
+          <div class="time"><div class="track"><i id="position"></i></div><span id="passed"></span><span id="length"></span></div>
+          <svg class="keys" viewBox="0 0 180 40" aria-hidden="true">
+            <path class="prev" d="M50 9 L34 20 L50 31Z M34 9 L18 20 L34 31Z"/>
+            <path class="play" d="M79 6 L105 20 L79 34Z"/>
+            <path class="pause" d="M79 7h7v26h-7z M94 7h7v26h-7z"/>
+            <path class="next" d="M130 9 L146 20 L130 31Z M146 9 L162 20 L146 31Z"/>
+          </svg>
+        </div>
+      </div>
+      <label class="sound"><input id="sound" type="checkbox" role="switch"> Mit Ton</label>
+    </div>
+  </section>
+</div>
 
 <main>
-  <p id="message" role="alert" hidden></p>
-
-  <section id="intro">
-    <h2>So verbindest du dich</h2>
-    <ol>
-      <li><b>Drücke den Knopf 5× schnell hintereinander.</b> Die LED blinkt dann alle 3 Sekunden zweimal. Solange steuert er keine Musik.</li>
-      <li><b>Klicke auf „Mit Knopf verbinden“</b> und wähle „PocketTap Wartung“ aus.</li>
-    </ol>
-    <p>Ein Druck auf den Knopf beendet die Verbindung wieder. Passiert 5 Minuten nichts, startet er von selbst neu.</p>
+  <section>
+    <h2>So funktioniert der echte</h2>
+    <dl>
+      <div><dt>Keine App</dt><dd>Das iPhone sieht ihn als gewöhnliche Fernbedienung. Einmal koppeln, fertig.</dd></div>
+      <div><dt>Findet von selbst zurück</dt><dd>Warst du außer Reichweite, verbindet er sich wieder. Ein Druck ohne Verbindung wird 6 Sekunden gemerkt und nachgeholt.</dd></div>
+      <div><dt>Hört nur auf dein Handy</dt><dd>Eine neue Kopplung gilt erst, wenn jemand am Knopf drückt.</dd></div>
+      <div><dt>Jede Geste ist änderbar</dt><dd>1×, 2×, 3× und Halten können auch lauter, leiser oder stumm. Das stellst du im Browser ein.</dd></div>
+      <div><dt>Updates per Funk</dt><dd>Eine neue Firmware muss sich erst bewähren. Kommt danach kein Druck beim Handy an, kehrt die alte zurück.</dd></div>
+    </dl>
   </section>
 
-  <section id="old" hidden>
-    <h2>Gesten</h2>
-    <p>Diese Firmware kennt noch keine Einstellungen. Spiele unten Version 0.2.0 oder neuer ein.</p>
+  <section>
+    <h2>Du hast schon einen?</h2>
+    <p>Drücke ihn 5× schnell hintereinander und öffne die Einstellungen in Chrome oder Edge am PC. Dort änderst du Gesten, siehst die Batterie und spielst Updates ein.</p>
+    <p><a class="main" href="einstellungen/">Knopf einstellen</a></p>
   </section>
 
-  <form id="prefs" hidden>
-    <h2>Gesten</h2>
-    <div class="rows" id="gestures"></div>
-    <p class="note">Fest vergeben: 5× startet diesen Wartungsmodus, 7× löscht die Kopplung mit dem Handy.</p>
-
-    <h2>Verhalten</h2>
-    <div class="rows">
-      <div class="row tempo">
-        <label for="gap">Klick-Tempo</label>
-        <output id="gap-text" for="gap"></output>
-        <input id="gap" type="range" step="50">
-        <p class="note">So lange wartet der Knopf auf den nächsten Klick. Klappen Doppelklicks nicht, stell es länger. Play / Pause reagiert dann etwas später.</p>
-      </div>
-      <div class="row">
-        <label for="led">LED blinkt, wenn ein Druck ankam</label>
-        <input id="led" type="checkbox" role="switch">
-      </div>
-    </div>
-
-    <div class="actions">
-      <button id="save" type="submit" class="main">Im Knopf speichern</button>
-      <button id="defaults" type="button">Werkseinstellungen</button>
-      <span id="saved" role="status"></span>
-    </div>
-  </form>
-
-  <section id="update" hidden>
-    <h2>Firmware-Update</h2>
-    <div id="pick">
-      <div id="suggest">
-        <p><b id="suggest-title"></b></p>
-        <p id="suggest-notes"></p>
-        <button id="suggest-start" type="button" class="main">Update einspielen</button>
-      </div>
-      <details id="other">
-        <summary>Andere Version oder eigene Datei</summary>
-        <div class="row">
-          <label for="release">Version von dieser Seite</label>
-          <select id="release"></select>
-        </div>
-        <input id="file" type="file" accept=".bin">
-        <label for="file" id="drop">Eigene Datei auswählen oder hierher ziehen</label>
-        <p id="chosen" role="status"></p>
-        <p id="chosen-notes"></p>
-        <p id="chosen-warning" class="warning"></p>
-        <button id="start" type="button" class="main" hidden>Diese Version einspielen</button>
-      </details>
-    </div>
-    <div id="running" hidden>
-      <progress id="bar" max="100" value="0" aria-label="Fortschritt"></progress>
-      <p><b id="percent"></b> <span id="left"></span></p>
-      <p class="note">Lass den Knopf in der Nähe und diesen Tab offen. Bricht es ab, läuft die bisherige Firmware einfach weiter.</p>
-    </div>
+  <section>
+    <h2>Selbst bauen</h2>
+    <p>Kaufen kann man PocketTap nicht. Du brauchst einen Holyiot-21011, das ist ein fertiger Bluetooth-Knopf mit Gehäuse und CR2032-Batterie, dazu einen ST-Link-Programmer und etwas Geduld.</p>
+    <p class="warning"><b>Die erste Installation geht nur per Kabel.</b> Dabei kann man den Knopf dauerhaft unbrauchbar machen. Lies vorher die Anleitung, danach läuft alles per Funk.</p>
+    <p><a href="https://github.com/PhiMaii/pockettap#readme">Anleitung und Quellcode auf GitHub</a></p>
+    <p class="note">Getestet ist PocketTap bisher mit einem einzigen Knopf und einem iPhone. Es ist ein privates Projekt ohne Verbindung zu Holyiot oder Apple. Lieder und Bands auf dieser Seite sind erfunden.</p>
   </section>
-
-  <section id="ready" hidden>
-    <h2>Fertig. Der Knopf steuert wieder Musik</h2>
-    <p>Er verbindet sich in den nächsten Sekunden von selbst mit deinem Handy. Deine gespeicherten Einstellungen gelten ab jetzt.</p>
-    <p>Willst du noch etwas ändern? Drücke wieder 5× und klicke auf „Mit Knopf verbinden“.</p>
-  </section>
-
-  <section id="done" hidden>
-    <h2>Hochgeladen. Jetzt bestätigen</h2>
-    <ol>
-      <li><b>Warte etwa 15 Sekunden,</b> bis das Handy wieder verbunden ist.</li>
-      <li><b>Spiele Musik ab und drücke eine Geste, die etwas bewirkt,</b> ab Werk also 1×.</li>
-    </ol>
-    <p>Erst dann bleibt die neue Firmware. Ohne diesen Druck kommt beim nächsten Neustart die alte zurück, also auch nach 5× oder einem Batteriewechsel.</p>
-  </section>
-
-  <section id="history">
-    <h2>Batterieverlauf</h2>
-    <p id="forecast"><b id="outlook"></b><br><span id="outlook-why"></span></p>
-    <div id="chart">
-      <svg role="img" aria-label="Batteriestand über die Zeit, mit den Pfeiltasten ablesbar. Alle Werte stehen auch im Protokoll."></svg>
-      <div class="tip" role="status"><b></b><span></span></div>
-    </div>
-    <p class="note">Gemessen wird bei jedem Verbinden mit dieser Seite. Der Knopf leitet die Prozente aus der Spannung ab, sie schwanken daher mit der Temperatur.</p>
-  </section>
-
-  <details id="log">
-    <summary>Protokoll</summary>
-    <p class="note">Verbindungen, Batteriestand, Einstellungen und Updates. Es liegt nur in diesem Browser und wird nirgendwohin gesendet.</p>
-    <div class="scroll"><table>
-      <thead><tr><th>Zeit</th><th>Ereignis</th><th>Einzelheiten</th></tr></thead>
-      <tbody id="log-rows"></tbody>
-    </table></div>
-    <div class="actions">
-      <button id="log-save" type="button">Als CSV speichern</button>
-      <button id="log-clear" type="button">Löschen</button>
-    </div>
-  </details>
 </main>
 
 <footer>
   <a id="site" href="https://github.com/PhiMaii/pockettap/commits/main/web">Webseite, lokale Fassung</a>
-  <a href="https://github.com/PhiMaii/pockettap">Quellcode auf GitHub</a>
   <a href="https://github.com/PhiMaii/pockettap/issues">Problem melden</a>
 </footer>
 </body>

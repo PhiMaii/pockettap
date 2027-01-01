@@ -183,6 +183,10 @@ Watchdog und Batteriemessung.
 Webseite (`web/`, ohne Abhängigkeiten): `python scripts/web.py`, dann http://localhost:8080 in Chrome. Tests:
 `node --test tests/web/test.mjs` (Datenformate, Ablauf gegen `tests/web/fake-button.js`).
 
+`web/index.html` ist die Landingpage mit virtuellem Knopf (`landing.js`, `music.js`). `gestures.js` folgt den Regeln von
+`firmware/src/gesture.c`: Wer dort Zeiten oder Gesten ändert, zieht sie hier nach. Das Tool liegt in
+`web/einstellungen/`.
+
 Jeder Push auf `main` mit Änderungen in `web/` oder `tests/web/` veröffentlicht `web/` über GitHub Pages
 (`.github/workflows/webseite.yml`). Web Bluetooth braucht dort HTTPS. Die Version im Footer trägt dabei
 `scripts/stamp-web.sh` ein (Anzahl der Commits an `web/`), lokal steht dort "lokale Fassung".
@@ -190,13 +194,13 @@ Jeder Push auf `main` mit Änderungen in `web/` oder `tests/web/` veröffentlich
 Nichts auf der Seite darf beim Verbinden, Speichern, Neustart oder Update springen: Plätze fest reservieren statt
 Elemente ein- und auszublenden. Wechselt der Inhalt rechts ganz, blendet `setState()` über.
 
-Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/firmware/` kopieren und in `versions.json` eintragen
+Neue Version auf die Seite bringen: `pockettap-X.Y.Z.bin` nach `web/einstellungen/firmware/` kopieren und in `versions.json` eintragen
 (`version`, `date`, `notes`, optional `warning`). Die Tests prüfen Datei und Nummer. Nur am Gerät getestete Versionen
 eintragen, denn die Seite schlägt die neueste vor.
 
-Das Protokoll der Seite (`web/log.js`) liegt nur im localStorage des Browsers, höchstens 500 Einträge.
-Der Batterieverlauf (`web/battery.js`, Zeichnung in `web/chart.js`) liest daraus die Einträge "Verbunden" mit
-"Batterie N %". Wer diesen Text in `app.js` ändert, muss auch `readings()` anpassen. Ein Anstieg ab 25 Punkten gilt als
+Das Protokoll der Seite (`web/einstellungen/log.js`) liegt nur im localStorage des Browsers, höchstens 500 Einträge.
+Der Batterieverlauf (`battery.js`, Zeichnung in `chart.js`) liest daraus die Einträge "Verbunden" mit "Batterie N %".
+Wer diesen Text in `app.js` ändert, muss auch `readings()` anpassen. Ein Anstieg ab 25 Punkten gilt als
 neue Batterie, eine Schätzung gibt es ab 7 Tagen und 10 Punkten Verbrauch.
 
 Funk-Update vom PC (Windows): `tools/update/.venv/Scripts/python tools/update/ptap.py status` bzw. `update DATEI`,

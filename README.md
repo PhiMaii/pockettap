@@ -29,11 +29,14 @@ niemand unbemerkt verbinden.
 
 ## Webseite
 
-<https://pockettap.phimai.net>, in Chrome oder Edge am PC: 5× drücken und verbinden.
+<https://pockettap.phimai.net> zeigt mit einem virtuellen Knopf, was PocketTap macht.
 
-Sie zeigt Batterie und Version, ändert Gesten, Klick-Tempo und LED und spielt Updates ein. Gibt es eine neuere
-Version, schlägt sie diese vor. Ältere Versionen und eigene Dateien gehen auch. Ein Protokoll hält Verbindungen und
-Updates fest. Es bleibt im Browser und wird nirgendwohin gesendet.
+<https://pockettap.phimai.net/einstellungen/> stellt den echten Knopf ein, in Chrome oder Edge am PC: 5× drücken und
+verbinden.
+
+Die Einstellungen zeigen Batterie samt Verlauf und Version, ändern Gesten, Klick-Tempo und LED und spielen Updates
+ein. Eine neuere Version wird vorgeschlagen. Ältere Versionen und eigene Dateien gehen auch. Ein Protokoll hält
+Verbindungen und Updates fest. Es bleibt im Browser und wird nirgendwohin gesendet.
 
 Zum Entwickeln läuft sie auch lokal: `python scripts/web.py`, dann <http://localhost:8080>.
 
@@ -85,6 +88,6 @@ Technische Details, Messungen und bekannte Fallen stehen in [CLAUDE.md](CLAUDE.m
 
 ## Lizenz
 
-[MIT](LICENSE). Der Quellcode von Zephyr und MCUboot ist nicht enthalten. Die fertigen Dateien in `web/firmware/` enthalten
+[MIT](LICENSE). Der Quellcode von Zephyr und MCUboot ist nicht enthalten. Die fertigen Dateien in `web/einstellungen/firmware/` enthalten
 aber Teile von Zephyr ([Apache 2.0](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.3/LICENSE)) und dessen Modulen. PocketTap ist ein
 privates Projekt ohne Verbindung zu Holyiot oder Apple.
